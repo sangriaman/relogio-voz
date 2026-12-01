@@ -25,6 +25,17 @@ Carrega no **Tricky**, no mosaico **🎤 Falar** ou no **botão do meio** do rel
 - Todos os dias às **21:30**: "Boa noite, Sofia! Está na hora de dormir." e o ecrã passa a **modo noite** (escuro, só as horas) até de manhã. Tocar no ecrã mostra o ecrã normal durante 1 minuto.
 - Nome e horas mudam-se em ⚙.
 
+## Aspeto: Tricky ou Spartan
+
+Em ⚙ → **Aspeto do relógio** escolhe-se entre:
+
+- **Tricky** — o coelhinho em fundo turquesa (relógio da Sofia).
+- **Spartan** — HUD preto e verde (base: DESIGN.md da NVIDIA, coleção awesome-design-md), com
+  uma imagem escolhida pelo dono em ⚙ → **Escolher imagem**, dentro de uma moldura com cantos verdes.
+  Voz mais grave (tom 0.85) e sugestões de música para adolescentes.
+
+O nome do assistente também se muda em ⚙ (vazio = nome do aspeto).
+
 ## Instalar
 
 O GitHub compila o APK automaticamente em cada alteração (Actions) e publica-o

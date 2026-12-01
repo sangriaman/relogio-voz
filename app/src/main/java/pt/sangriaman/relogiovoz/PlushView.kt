@@ -19,9 +19,9 @@ import kotlin.math.sin
  * a piscar e duas posições da boca a falar), animadas com respiração, inclinação e
  * efeitos por cima. Estados: "idle", "listening", "thinking", "speaking".
  */
-class PlushView(ctx: Context) : View(ctx) {
+class PlushView(ctx: Context) : View(ctx), Mood {
 
-    var mode: String = "idle"
+    override var mode: String = "idle"
         set(value) {
             field = value
             invalidate()

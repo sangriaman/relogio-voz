@@ -64,7 +64,7 @@ object Updater {
                 val sender = PendingIntent.getBroadcast(
                     ctx, id, intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                 )
-                Bus.status.value = "A instalar a versão nova… o Tricky vai reiniciar."
+                Bus.status.value = "A instalar a versão nova… o ${Prefs.assistantName(ctx)} vai reiniciar."
                 session.commit(sender.intentSender)
             }
             return "A instalar a build $latest."

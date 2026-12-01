@@ -9,6 +9,8 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -22,36 +24,80 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.io.File
 
-/** Palavra de ativação, cidade, Home Assistant e atualização da app. */
+/** Aspeto (Tricky ou Spartan), rotina, cidade, Home Assistant e atualização da app. */
 class SettingsActivity : Activity() {
 
     companion object {
+        private const val PICK_IMAGE = 7
         const val UPDATE_URL =
             "https://github.com/sangriaman/relogio-voz/releases/download/latest/relogio-voz.apk"
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private lateinit var imageInfo: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 16, 24, 16)
-            setBackgroundColor(Color.rgb(0, 110, 112))
+            setBackgroundColor(Theme.palette(this@SettingsActivity).settings)
         }
+
+        // --- aspeto
+        box.addView(label("Aspeto do relógio"))
+        val themes = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+        val rTricky = RadioButton(this).apply { text = "Tricky (coelhinho)"; setTextColor(Color.WHITE); id = View.generateViewId() }
+        val rSpartan = RadioButton(this).apply { text = "Spartan (soldado)"; setTextColor(Color.WHITE); id = View.generateViewId() }
+        themes.addView(rTricky)
+        themes.addView(rSpartan)
+        themes.check(if (Theme.isSpartan(this)) rSpartan.id else rTricky.id)
+        box.addView(themes)
+        val assistant = field(box, "Nome do assistente (vazio = Tricky ou Spartan, conforme o aspeto)", Prefs.get(this, "assistant"))
+
+        imageInfo = label(imageText())
+        box.addView(imageInfo)
+        val imageRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        imageRow.addView(Button(this).apply {
+            text = "Escolher imagem"
+            isAllCaps = false
+            setOnClickListener {
+                val pick = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("image/*")
+                try { startActivityForResult(pick, PICK_IMAGE) } catch (_: Exception) {
+                    Toast.makeText(this@SettingsActivity, "Não há app para escolher imagens", Toast.LENGTH_LONG).show()
+                }
+            }
+        })
+        imageRow.addView(Button(this).apply {
+            text = "Tirar imagem"
+            isAllCaps = false
+            setOnClickListener {
+                Prefs.avatarFile(this@SettingsActivity).delete()
+                Prefs.touchUi(this@SettingsActivity)
+                imageInfo.text = imageText()
+            }
+        })
+        box.addView(imageRow)
 
         val child = field(box, "Nome da criança (para o bom dia e a boa noite)", Prefs.childName(this))
         val bed = field(box, "Hora de deitar (modo noite e boa noite), ex.: 21:30", Prefs.bedTime(this))
         val wakeup = field(box, "Hora de acordar nos dias úteis (sem despertador ao fim de semana e feriados), ex.: 07:30", Prefs.wakeTime(this))
         val city = field(box, "Cidade para a meteorologia", Prefs.city(this))
         val haUrl = field(box, "Endereço do Home Assistant", Prefs.haUrl(this))
-        val pitch = field(box, "Voz de coelhinho: quão aguda (1 = normal, 1.45 = coelhinho, 0 = desligada)", if (Prefs.bunnyVoice(this)) Prefs.bunnyPitch(this).toString() else "0")
+        val pitch = field(box, "Tom da voz (1 = normal, 1.45 = coelhinho, 0.85 = grave, 0 = sem efeito)", if (Prefs.bunnyVoice(this)) Prefs.bunnyPitch(this).toString() else "0")
         val buttons = field(box, "Botões da casa no ecrã inicial (nomes separados por vírgulas)", Prefs.homeButtons(this).joinToString(", "))
         val haToken = field(box, "Token do Home Assistant (perfil → Segurança → Tokens de longa duração)", Prefs.haToken(this), password = true)
 
         box.addView(Button(this).apply {
             text = "Guardar"
             setOnClickListener {
+                val oldDefault = Prefs.defaultPitch(this@SettingsActivity)
+                val newTheme = if (themes.checkedRadioButtonId == rSpartan.id) Theme.SPARTAN else Theme.TRICKY
+                val themeChanged = newTheme != Prefs.theme(this@SettingsActivity)
+                Prefs.save(this@SettingsActivity, "theme", newTheme)
+                Prefs.save(this@SettingsActivity, "assistant", assistant.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "city", city.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "child", child.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "bed", bed.text.toString().trim())
@@ -59,9 +105,12 @@ class SettingsActivity : Activity() {
                 Prefs.save(this@SettingsActivity, "ha_url", haUrl.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "ha_token", haToken.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "home_buttons", buttons.text.toString().trim())
-                val pv = pitch.text.toString().replace(',', '.').trim().toFloatOrNull() ?: 1.45f
+                var pv = pitch.text.toString().replace(',', '.').trim().toFloatOrNull() ?: Prefs.defaultPitch(this@SettingsActivity)
+                // ao mudar de aspeto com o tom de origem, passa para o tom do novo aspeto
+                if (themeChanged && pv == oldDefault) pv = Prefs.defaultPitch(this@SettingsActivity)
                 Prefs.save(this@SettingsActivity, "bunny", if (pv <= 0f) "nao" else "sim")
                 if (pv > 0f) Prefs.save(this@SettingsActivity, "bunny_pitch", pv.toString())
+                Prefs.touchUi(this@SettingsActivity)
                 AssistantService.instance?.listenForWakeWord()
                 Toast.makeText(this@SettingsActivity, "Guardado", Toast.LENGTH_SHORT).show()
                 finish()
@@ -82,6 +131,21 @@ class SettingsActivity : Activity() {
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
+    }
+
+    private fun imageText() =
+        if (Prefs.avatarFile(this).exists()) "Imagem do Spartan: escolhida ✓" else "Imagem do Spartan: nenhuma"
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (requestCode != PICK_IMAGE || resultCode != RESULT_OK || uri == null) return
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { AvatarView.saveImage(this@SettingsActivity, uri) }
+            if (ok) Prefs.touchUi(this@SettingsActivity)
+            imageInfo.text = imageText()
+            Toast.makeText(this@SettingsActivity, if (ok) "Imagem guardada" else "Não consegui abrir essa imagem", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun label(s: String) = TextView(this).apply {

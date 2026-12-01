@@ -32,7 +32,7 @@ import pt.sangriaman.relogiovoz.skills.sendMediaKey
 import kotlin.math.roundToInt
 
 /**
- * Ecrã inicial do relógio: o Tricky à esquerda; à direita as horas
+ * Ecrã inicial do relógio: o assistente (Tricky ou Spartan) à esquerda; à direita as horas
  * e os widgets (tempo, música, botões da casa) e o acesso às apps.
  */
 class MainActivity : Activity() {
@@ -44,7 +44,7 @@ class MainActivity : Activity() {
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private lateinit var plush: PlushView
+    private lateinit var plush: Mood
     private lateinit var bubble: TextView
     private lateinit var weather: TextView
     private lateinit var weatherSub: TextView
@@ -54,13 +54,16 @@ class MainActivity : Activity() {
     private lateinit var night: View
     private var peekUntil = 0L
 
-    // fundo turquesa; cartões num turquesa mais escuro para o texto branco se ler bem
-    private val turquoise = Color.rgb(48, 196, 190)
-    private val accent = Color.WHITE
-    private val card = Color.argb(110, 0, 70, 75)
+    // cores do tema (Tricky: turquesa; Spartan: preto e verde)
+    private lateinit var pal: Palette
+    private val accent get() = pal.accent
+    private val card get() = pal.bubble
+    private var builtStamp = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pal = Theme.palette(this)
+        builtStamp = Prefs.uiStamp(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // voltar a acender por cima do ecrã de bloqueio quando o botão do meio apaga o ecrã
         setShowWhenLocked(true)
@@ -90,6 +93,11 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // o aspeto, o nome ou a imagem mudaram nas definições: redesenhar o ecrã
+        if (Prefs.uiStamp(this) != builtStamp) {
+            recreate()
+            return
+        }
         front = true
         overlayButton.visibility = if (Settings.canDrawOverlays(this)) View.GONE else View.VISIBLE
         if (hasMic()) AssistantService.start(this)
@@ -220,7 +228,7 @@ class MainActivity : Activity() {
         box.addView(TextClock(this).apply {
             format24Hour = "HH:mm"
             format12Hour = "HH:mm"
-            setTextColor(Color.rgb(0, 120, 125))
+            setTextColor(pal.nightClock)
             typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
             includeFontPadding = false
             gravity = Gravity.CENTER
@@ -230,7 +238,7 @@ class MainActivity : Activity() {
         box.addView(TextView(this).apply {
             text = "Dorme bem 🌙"
             textSize = 16f
-            setTextColor(Color.rgb(0, 90, 95))
+            setTextColor(pal.nightText)
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(10))
         })
@@ -251,26 +259,18 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------------ layout
 
-    // Cores dos mosaicos, ao estilo do Windows Phone
-    private val tClock = Color.rgb(0, 104, 108)
-    private val tWeather = Color.rgb(240, 150, 9)
-    private val tMusic = Color.rgb(162, 0, 255)
-    private val tRadio = Color.rgb(229, 20, 0)
-    private val tTalk = Color.rgb(27, 161, 226)
-    private val tApps = Color.rgb(51, 153, 51)
-    private val tBar = Color.argb(120, 0, 70, 75)
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun ask(text: String) {
         val s = AssistantService.instance
-        if (s == null) Bus.status.value = "O Tricky ainda está a acordar…" else s.runText(text)
+        if (s == null) Bus.status.value = "O ${Prefs.assistantName(this)} ainda está a acordar…" else s.runText(text)
     }
 
     private fun buildUi(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(turquoise)
+            setBackgroundColor(pal.background)
             setPadding(dp(6), dp(6), dp(6), dp(6))
         }
 
@@ -279,18 +279,18 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
         }
-        plush = PlushView(this).apply {
-            setOnClickListener { AssistantService.instance?.listenForCommand() }
-        }
+        val avatar: View = if (pal.spartan) AvatarView(this) else PlushView(this)
+        avatar.setOnClickListener { AssistantService.instance?.listenForCommand() }
+        plush = avatar as Mood
         bubble = TextView(this).apply {
             textSize = 15f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             maxLines = 4
             setPadding(dp(10), dp(6), dp(10), dp(6))
-            background = rounded(card, 18f)
+            background = rounded(card, if (pal.spartan) 2f * resources.displayMetrics.density else 18f)
         }
-        left.addView(plush, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        left.addView(avatar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         left.addView(bubble, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
         // --- direita: grelha de mosaicos
@@ -303,8 +303,9 @@ class MainActivity : Activity() {
         val clock = TextClock(this).apply {
             format24Hour = "HH:mm"
             format12Hour = "HH:mm"
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            setTextColor(pal.accent)
+            typeface = if (pal.spartan) Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            else Typeface.create("sans-serif", Typeface.NORMAL)
             includeFontPadding = false
             gravity = Gravity.CENTER_VERTICAL or Gravity.START
             maxLines = 1
@@ -317,7 +318,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             maxLines = 1
         }
-        val clockTile = tileBox(tClock) { ask("que horas são") }.apply {
+        val clockTile = tileBox(pal.tClock) { ask("que horas são") }.apply {
             addView(clock, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(date)
         }
@@ -337,7 +338,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             maxLines = 2
         }
-        val weatherTile = tileBox(tWeather) { ask("como está o tempo") }.apply {
+        val weatherTile = tileBox(pal.tWeather) { ask("como está o tempo") }.apply {
             addView(weather, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(weatherSub)
         }
@@ -350,14 +351,14 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setAutoSizeTextTypeUniformWithConfiguration(13, 44, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
-        val musicTile = tileBox(tMusic) { musicDialog { ask("toca $it") } }.apply {
+        val musicTile = tileBox(pal.tMusic) { musicDialog { ask("toca $it") } }.apply {
             addView(music, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(label("Música"))
         }
 
-        val radioTile = iconTile(tRadio, "📻", "Rádio") { radioDialog { ask("põe a rádio $it") } }
-        val talkTile = iconTile(tTalk, "🎤", "Falar") { AssistantService.instance?.listenForCommand() }
-        val appsTile = iconTile(tApps, "▦", "Apps") { startActivity(Intent(this, AppsActivity::class.java)) }
+        val radioTile = iconTile(pal.tRadio, "📻", "Rádio") { radioDialog { ask("põe a rádio $it") } }
+        val talkTile = iconTile(pal.tTalk, "🎤", "Falar", pal.talkText) { AssistantService.instance?.listenForCommand() }
+        val appsTile = iconTile(pal.tApps, "▦", "Apps") { startActivity(Intent(this, AppsActivity::class.java)) }
 
         // Barra fina: controlos de música e definições
         val bar = LinearLayout(this).apply {
@@ -413,7 +414,7 @@ class MainActivity : Activity() {
     /** Mosaico vazio (cor lisa, cantos retos) que escurece ao tocar. */
     private fun tileBox(color: Int, onClick: () -> Unit) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setBackgroundColor(color)
+        background = Theme.tile(pal, color, resources.displayMetrics.density)
         setPadding(dp(8), dp(6), dp(8), dp(6))
         isClickable = true
         setOnClickListener { onClick() }
@@ -426,23 +427,23 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun label(text: String) = TextView(this).apply {
+    private fun label(text: String, color: Int = Color.WHITE) = TextView(this).apply {
         this.text = text
         textSize = 14f
-        setTextColor(Color.WHITE)
+        setTextColor(color)
         maxLines = 1
     }
 
     /** Mosaico com um ícone grande ao centro e o nome em baixo à esquerda. */
-    private fun iconTile(color: Int, icon: String, name: String, onClick: () -> Unit) = tileBox(color, onClick).apply {
+    private fun iconTile(color: Int, icon: String, name: String, textColor: Int = Color.WHITE, onClick: () -> Unit) = tileBox(color, onClick).apply {
         addView(TextView(this@MainActivity).apply {
             text = icon
-            setTextColor(Color.WHITE)
+            setTextColor(textColor)
             gravity = Gravity.CENTER
             includeFontPadding = false
             setAutoSizeTextTypeUniformWithConfiguration(16, 56, 2, android.util.TypedValue.COMPLEX_UNIT_SP)
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        addView(label(name))
+        addView(label(name, textColor))
     }
 
     private fun barButton(text: String, onClick: () -> Unit) = TextView(this).apply {
@@ -450,13 +451,13 @@ class MainActivity : Activity() {
         textSize = 20f
         setTextColor(Color.WHITE)
         gravity = Gravity.CENTER
-        setBackgroundColor(tBar)
+        background = Theme.tile(pal, pal.tBar, resources.displayMetrics.density, mark = false)
         setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { rightMargin = dp(4) }
     }
 
     private fun musicDialog(onPick: (String) -> Unit) {
-        val presets = arrayOf("Músicas infantis", "Canções de embalar", "Panda e os Caricas", "Xana Toc Toc", "Músicas da Disney", "✏️ Escrever…")
+        val presets = Theme.musicPresets(this)
         android.app.AlertDialog.Builder(this)
             .setTitle("O que queres ouvir?")
             .setItems(presets) { _, i ->
@@ -498,7 +499,7 @@ class MainActivity : Activity() {
     private fun chip(label: String, on: Boolean, onClick: () -> Unit) = TextView(this).apply {
         text = label
         textSize = 19f
-        setTextColor(if (on) Color.rgb(0, 90, 95) else Color.WHITE)
+        setTextColor(if (on) (if (pal.spartan) Color.BLACK else Color.rgb(0, 90, 95)) else Color.WHITE)
         setPadding(26, 16, 26, 16)
         background = rounded(if (on) accent else card, 30f)
         setOnClickListener { onClick() }

@@ -24,6 +24,8 @@ Vou tocar música!
 Leva o guarda-chuva.
 Não está prevista chuva.
 Olá! Eu sou o Tricky.
+Olá! Eu sou o Spartan.
+Spartan
 
 # --- rotina da Sofia
 Bom dia, Sofia! Está na hora de acordar.

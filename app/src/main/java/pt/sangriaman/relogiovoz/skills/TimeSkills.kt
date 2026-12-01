@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.AlarmClock
 import android.util.Log
+import pt.sangriaman.relogiovoz.Prefs
 import pt.sangriaman.relogiovoz.PtNumbers
 import pt.sangriaman.relogiovoz.Words
 import java.time.LocalDate
@@ -99,7 +100,7 @@ class TimerSkill : Skill {
 
         val intent = Intent(AlarmClock.ACTION_SET_TIMER)
             .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
-            .putExtra(AlarmClock.EXTRA_MESSAGE, "Tricky")
+            .putExtra(AlarmClock.EXTRA_MESSAGE, Prefs.assistantName(ctx))
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val appCtx = ctx.applicationContext
@@ -162,7 +163,7 @@ class AlarmSkill : Skill {
         val intent = Intent(AlarmClock.ACTION_SET_ALARM)
             .putExtra(AlarmClock.EXTRA_HOUR, hour)
             .putExtra(AlarmClock.EXTRA_MINUTES, minute)
-            .putExtra(AlarmClock.EXTRA_MESSAGE, "Tricky")
+            .putExtra(AlarmClock.EXTRA_MESSAGE, Prefs.assistantName(ctx))
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val appCtx = ctx.applicationContext

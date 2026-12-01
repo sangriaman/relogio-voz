@@ -143,7 +143,7 @@ class HomeSkill : Skill {
 
     private val politePrefixes = setOf(
         "podes", "pode", "podias", "consegues", "por", "favor", "se", "faz",
-        "quero", "queria", "vai", "entao", "agora", "me", "tricky", "ei", "hey"
+        "quero", "queria", "vai", "entao", "agora", "me", "tricky", "spartan", "ei", "hey"
     )
 
     private data class Command(val action: Action, val target: String)

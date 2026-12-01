@@ -23,7 +23,20 @@ object Prefs {
         .split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
     fun bunnyVoice(c: Context) = p(c).getString("bunny", "sim") != "nao"
-    fun bunnyPitch(c: Context) = p(c).getString("bunny_pitch", "1.45")!!.toFloatOrNull()?.coerceIn(0.8f, 2.2f) ?: 1.45f
+    /** tom da voz: 1.45 = coelhinho (Tricky), 0.85 = grave (Spartan) */
+    fun defaultPitch(c: Context) = if (theme(c) == Theme.SPARTAN) 0.85f else 1.45f
+    fun bunnyPitch(c: Context) = p(c).getString("bunny_pitch", "")!!.toFloatOrNull()?.coerceIn(0.8f, 2.2f) ?: defaultPitch(c)
+
+    /** aspeto: Theme.TRICKY (coelhinho) ou Theme.SPARTAN (soldado) */
+    fun theme(c: Context) = p(c).getString("theme", Theme.TRICKY)!!
+    /** nome do assistente; vazio = o nome do tema */
+    fun assistantName(c: Context) = p(c).getString("assistant", "")!!.trim()
+        .ifBlank { if (theme(c) == Theme.SPARTAN) "Spartan" else "Tricky" }
+    /** imagem escolhida para o avatar do Spartan (copiada para a app) */
+    fun avatarFile(c: Context) = java.io.File(c.filesDir, "avatar.jpg")
+    /** muda sempre que o aspeto muda, para o ecrã inicial se redesenhar */
+    fun uiStamp(c: Context) = p(c).getLong("ui_stamp", 0L)
+    fun touchUi(c: Context) { p(c).edit().putLong("ui_stamp", System.currentTimeMillis()).apply() }
 
     fun get(c: Context, key: String) = p(c).getString(key, "") ?: ""
 

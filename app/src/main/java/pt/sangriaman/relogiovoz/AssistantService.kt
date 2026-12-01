@@ -170,12 +170,12 @@ class AssistantService : Service() {
 
     private fun startInForeground() {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Tricky", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, Prefs.assistantName(this), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
         val n = Notification.Builder(this, CHANNEL)
-            .setContentTitle("Tricky")
+            .setContentTitle(Prefs.assistantName(this))
             .setContentText("Carrega no botão para falar comigo")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(open)
@@ -484,7 +484,7 @@ class AssistantService : Service() {
         recognitionJob?.cancel()
         recognitionGen++
         mode = Mode.WAKE
-        Bus.status.value = "Toca no Tricky ou em 🎤 para falar"
+        Bus.status.value = "Toca no ${Prefs.assistantName(this)} ou em 🎤 para falar"
         Bus.mode.value = "idle"
         scope.launch(Dispatchers.IO) { stopRecognitionSync() }
     }
