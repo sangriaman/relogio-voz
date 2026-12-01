@@ -351,9 +351,13 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setAutoSizeTextTypeUniformWithConfiguration(13, 44, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
-        val musicTile = tileBox(pal.tMusic) { musicDialog { ask("toca $it") } }.apply {
+        // toque: abre a app de YouTube; toque longo: a lista de sugestões tocada pelo assistente
+        val musicTile = tileBox(pal.tMusic) {
+            if (!openMusicApp()) musicDialog { ask("toca $it") }
+        }.apply {
             addView(music, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(label("Música"))
+            setOnLongClickListener { musicDialog { ask("toca $it") }; true }
         }
 
         val radioTile = iconTile(pal.tRadio, "📻", "Rádio") { radioDialog { ask("põe a rádio $it") } }
@@ -454,6 +458,31 @@ class MainActivity : Activity() {
         background = Theme.tile(pal, pal.tBar, resources.displayMetrics.density, mark = false)
         setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { rightMargin = dp(4) }
+    }
+
+    /**
+     * Abre a app de YouTube do mosaico Música: a escolhida em ⚙ ou, por ordem, NewPipe
+     * (sem anúncios), InterTune, YouTube Music, YouTube. Devolve false se não houver nenhuma.
+     */
+    private fun openMusicApp(): Boolean {
+        val chosen = Prefs.get(this, "music_app").trim()
+        val apps = listOfNotNull(chosen.ifBlank { null }) + listOf(
+            "org.schabi.newpipe", "dev.skye.intertune",
+            "com.google.android.apps.youtube.music", "com.google.android.youtube",
+        )
+        for (pkg in apps) {
+            val launch = packageManager.getLaunchIntentForPackage(pkg) ?: continue
+            // parar o que o assistente estiver a tocar, para não haver dois sons
+            Radio.stop()
+            Bus.nowPlaying.value = ""
+            return try {
+                startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+        return false
     }
 
     private fun musicDialog(onPick: (String) -> Unit) {

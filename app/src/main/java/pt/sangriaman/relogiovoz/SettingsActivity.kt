@@ -86,6 +86,7 @@ class SettingsActivity : Activity() {
         val wakeup = field(box, "Hora de acordar nos dias úteis (sem despertador ao fim de semana e feriados), ex.: 07:30", Prefs.wakeTime(this))
         val city = field(box, "Cidade para a meteorologia", Prefs.city(this))
         val haUrl = field(box, "Endereço do Home Assistant", Prefs.haUrl(this))
+        val musicApp = field(box, "App do mosaico Música (nome do pacote; vazio = NewPipe, InterTune ou YouTube, a primeira instalada)", Prefs.get(this, "music_app"))
         val buttons = field(box, "Botões da casa no ecrã inicial (nomes separados por vírgulas)", Prefs.homeButtons(this).joinToString(", "))
         val haToken = field(box, "Token do Home Assistant (perfil → Segurança → Tokens de longa duração)", Prefs.haToken(this), password = true)
 
@@ -102,6 +103,7 @@ class SettingsActivity : Activity() {
                 Prefs.save(this@SettingsActivity, "ha_url", haUrl.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "ha_token", haToken.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "home_buttons", buttons.text.toString().trim())
+                Prefs.save(this@SettingsActivity, "music_app", musicApp.text.toString().trim())
                 Prefs.touchUi(this@SettingsActivity)
                 AssistantService.instance?.listenForWakeWord()
                 Toast.makeText(this@SettingsActivity, "Guardado", Toast.LENGTH_SHORT).show()

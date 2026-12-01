@@ -36,6 +36,13 @@ Em ⚙ → **Aspeto do relógio** escolhe-se entre:
 
 O nome do assistente também se muda em ⚙ (vazio = nome do aspeto).
 
+## Mosaico Música
+
+Um toque abre a app de YouTube instalada: a escolhida em ⚙ ou, por esta ordem, **NewPipe**
+(F-Droid, sem anúncios; no relógio o YouTube oficial não funciona sem os serviços da Google),
+InterTune, YouTube Music ou YouTube. Um toque longo mostra a lista de sugestões, que o
+assistente toca sozinho.
+
 ## Instalar
 
 O GitHub compila o APK automaticamente em cada alteração (Actions) e publica-o
