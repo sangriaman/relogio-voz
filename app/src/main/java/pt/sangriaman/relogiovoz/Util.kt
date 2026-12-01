@@ -22,11 +22,6 @@ object Prefs {
     fun homeButtons(c: Context) = p(c).getString("home_buttons", "")!!
         .split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
-    fun bunnyVoice(c: Context) = p(c).getString("bunny", "sim") != "nao"
-    /** tom da voz: 1.45 = coelhinho (Tricky), 0.85 = grave (Spartan) */
-    fun defaultPitch(c: Context) = if (theme(c) == Theme.SPARTAN) 0.85f else 1.45f
-    fun bunnyPitch(c: Context) = p(c).getString("bunny_pitch", "")!!.toFloatOrNull()?.coerceIn(0.8f, 2.2f) ?: defaultPitch(c)
-
     /** aspeto: Theme.TRICKY (coelhinho) ou Theme.SPARTAN (soldado) */
     fun theme(c: Context) = p(c).getString("theme", Theme.TRICKY)!!
     /** nome do assistente; vazio = o nome do tema */

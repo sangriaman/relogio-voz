@@ -86,16 +86,13 @@ class SettingsActivity : Activity() {
         val wakeup = field(box, "Hora de acordar nos dias úteis (sem despertador ao fim de semana e feriados), ex.: 07:30", Prefs.wakeTime(this))
         val city = field(box, "Cidade para a meteorologia", Prefs.city(this))
         val haUrl = field(box, "Endereço do Home Assistant", Prefs.haUrl(this))
-        val pitch = field(box, "Tom da voz (1 = normal, 1.45 = coelhinho, 0.85 = grave, 0 = sem efeito)", if (Prefs.bunnyVoice(this)) Prefs.bunnyPitch(this).toString() else "0")
         val buttons = field(box, "Botões da casa no ecrã inicial (nomes separados por vírgulas)", Prefs.homeButtons(this).joinToString(", "))
         val haToken = field(box, "Token do Home Assistant (perfil → Segurança → Tokens de longa duração)", Prefs.haToken(this), password = true)
 
         box.addView(Button(this).apply {
             text = "Guardar"
             setOnClickListener {
-                val oldDefault = Prefs.defaultPitch(this@SettingsActivity)
                 val newTheme = if (themes.checkedRadioButtonId == rSpartan.id) Theme.SPARTAN else Theme.TRICKY
-                val themeChanged = newTheme != Prefs.theme(this@SettingsActivity)
                 Prefs.save(this@SettingsActivity, "theme", newTheme)
                 Prefs.save(this@SettingsActivity, "assistant", assistant.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "city", city.text.toString().trim())
@@ -105,11 +102,6 @@ class SettingsActivity : Activity() {
                 Prefs.save(this@SettingsActivity, "ha_url", haUrl.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "ha_token", haToken.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "home_buttons", buttons.text.toString().trim())
-                var pv = pitch.text.toString().replace(',', '.').trim().toFloatOrNull() ?: Prefs.defaultPitch(this@SettingsActivity)
-                // ao mudar de aspeto com o tom de origem, passa para o tom do novo aspeto
-                if (themeChanged && pv == oldDefault) pv = Prefs.defaultPitch(this@SettingsActivity)
-                Prefs.save(this@SettingsActivity, "bunny", if (pv <= 0f) "nao" else "sim")
-                if (pv > 0f) Prefs.save(this@SettingsActivity, "bunny_pitch", pv.toString())
                 Prefs.touchUi(this@SettingsActivity)
                 AssistantService.instance?.listenForWakeWord()
                 Toast.makeText(this@SettingsActivity, "Guardado", Toast.LENGTH_SHORT).show()

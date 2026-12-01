@@ -190,11 +190,15 @@ class AssistantService : Service() {
     // ---------------------------------------------------------------- voz (saída)
 
     private val ESPEAK = "com.reecedunn.espeak"
+    /** SherpaTTS (F-Droid): vozes Piper no próprio aparelho, ex.: pt_PT tugão, a mesma das gravações */
+    private val SHERPA = "org.woheller69.ttsengine"
     private var ttsProblem: String? = null
 
+    private fun installed(pkg: String) = try { packageManager.getPackageInfo(pkg, 0); true } catch (_: Exception) { false }
+
     private fun setupTts() {
-        // usar o eSpeak NG diretamente, se existir (não depende da voz predefinida do sistema)
-        val hasEspeak = try { packageManager.getPackageInfo(ESPEAK, 0); true } catch (_: Exception) { false }
+        val hasEspeak = installed(ESPEAK)
+        val hasSherpa = installed(SHERPA)
         val listener = TextToSpeech.OnInitListener { status ->
             if (status == TextToSpeech.SUCCESS) {
                 var r = tts?.setLanguage(Locale("pt", "PT")) ?: TextToSpeech.LANG_NOT_SUPPORTED
@@ -203,30 +207,24 @@ class AssistantService : Service() {
                 ttsProblem = if (r < TextToSpeech.LANG_AVAILABLE) "a voz não tem português" else null
                 ttsReady = true
             } else {
-                ttsProblem = if (hasEspeak) "o eSpeak não arrancou" else "não há nenhuma voz instalada (instala o eSpeak NG)"
+                ttsProblem = if (hasSherpa || hasEspeak) "o motor de voz não arrancou" else "não há nenhuma voz instalada (instala o SherpaTTS)"
             }
         }
-        // usar sempre o motor escolhido em Definições → Saída de texto para voz
-        tts = TextToSpeech(this, listener)
+        // preferir o SherpaTTS (voz natural); senão, o motor escolhido em Definições → Saída de texto para voz
+        tts = if (hasSherpa) TextToSpeech(this, listener, SHERPA) else TextToSpeech(this, listener)
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) {
                 main.post {
                     if (!afterSpeakPending) return@post
-                    if (utteranceId?.startsWith("file-") == true) {
-                        val token = utteranceId.removePrefix("file-").toIntOrNull() ?: speakToken
-                        if (token == speakToken) playBunny(token)
-                    } else {
-                        speechFinished()
-                    }
+                    speechFinished()
                 }
             }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
                 main.post {
                     if (!afterSpeakPending) return@post
-                    // se gravar para ficheiro falhar, falar diretamente com a voz normal
-                    if (utteranceId?.startsWith("file-") == true) speakPlain(pendingText) else speechFinished()
+                    speechFinished()
                 }
             }
         })
@@ -245,7 +243,7 @@ class AssistantService : Service() {
         pendingText = text
         Bus.mode.value = "speaking"
         // rede de segurança: se a voz nunca avisar que acabou, não ficar preso a "falar"
-        main.postDelayed({ if (token == speakToken && afterSpeakPending) speechFinished() }, 8000L + text.length * 120L)
+        main.postDelayed({ if (token == speakToken && afterSpeakPending) speechFinished() }, 15000L + text.length * 150L)
 
         scope.launch {
             // 1.º: voz gravada (tugão), construída fora da thread principal
@@ -262,12 +260,6 @@ class AssistantService : Service() {
                 speechFinished()
                 return@launch
             }
-            if (Prefs.bunnyVoice(this@AssistantService)) {
-                // gerar a fala num ficheiro e tocá-la mais aguda: voz de coelhinho
-                val f = File(cacheDir, "fala.wav")
-                val r = tts?.synthesizeToFile(text, null, f, "file-$token")
-                if (r == TextToSpeech.SUCCESS) return@launch
-            }
             speakPlain(text)
         }
     }
@@ -282,8 +274,6 @@ class AssistantService : Service() {
             speechFinished()
         }
     }
-
-    private fun playBunny(token: Int) = playFile(File(cacheDir, "fala.wav"), token)
 
     private fun playFile(f: File, token: Int) {
         try {
@@ -302,10 +292,6 @@ class AssistantService : Service() {
                     return@setOnPreparedListener
                 }
                 try {
-                    val pitch = if (Prefs.bunnyVoice(this)) Prefs.bunnyPitch(this) else 1f
-                    ready.playbackParams = ready.playbackParams
-                        .setPitch(pitch)
-                        .setSpeed(if (pitch > 1.05f) 1.08f else 1f)
                     ready.start()
                 } catch (e: Exception) {
                     Log.w(TAG, "Erro ao reproduzir áudio da fala", e)

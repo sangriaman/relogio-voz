@@ -32,7 +32,7 @@ Em ⚙ → **Aspeto do relógio** escolhe-se entre:
 - **Tricky** — o coelhinho em fundo turquesa (relógio da Sofia).
 - **Spartan** — HUD preto e verde (base: DESIGN.md da NVIDIA, coleção awesome-design-md), com
   uma imagem escolhida pelo dono em ⚙ → **Escolher imagem**, dentro de uma moldura com cantos verdes.
-  Voz mais grave (tom 0.85) e sugestões de música para adolescentes.
+  Sugestões de música para adolescentes.
 
 O nome do assistente também se muda em ⚙ (vazio = nome do aspeto).
 
@@ -52,7 +52,9 @@ Na primeira vez a app descarrega o modelo de voz (~30 MB).
 
 ## Requisitos no relógio
 
-- Uma voz de síntese em português (ex.: eSpeak NG ou RHVoice), escolhida em
-  Definições → Sistema → Idiomas → Saída de texto para voz.
+- O **SherpaTTS** (F-Droid, `org.woheller69.ttsengine`) com a voz Piper **pt_PT tugão**:
+  é a mesma voz das gravações, por isso as respostas soam naturais e iguais do princípio ao fim.
+  A app usa-o automaticamente se estiver instalado (senão, usa a voz escolhida em
+  Definições → Sistema → Idiomas → Saída de texto para voz).
 - Permissão "Mostrar sobre outras apps" para o Tricky (para abrir alarmes e o browser).
 - Para o Home Assistant: endereço e token de longa duração nas definições da app.
