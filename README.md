@@ -45,6 +45,9 @@ na release `latest`. Instalar com:
 adb install -r relogio-voz.apk
 ```
 
+Para testar num telemóvel que só corre 64 bits (ex.: Pixel), usar o `relogio-voz-64.apk`
+da mesma release. Os relógios descarregam sempre o `relogio-voz.apk` (32 bits).
+
 Na primeira vez a app descarrega o modelo de voz (~30 MB).
 
 ## Requisitos no relógio

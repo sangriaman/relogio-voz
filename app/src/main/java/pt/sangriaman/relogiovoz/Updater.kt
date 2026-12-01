@@ -15,7 +15,9 @@ import org.json.JSONObject
  */
 object Updater {
     private const val API = "https://api.github.com/repos/sangriaman/relogio-voz/releases/latest"
-    private const val APK = "https://github.com/sangriaman/relogio-voz/releases/download/latest/relogio-voz.apk"
+    // os relógios usam o APK de 32 bits; telemóveis só de 64 bits usam o outro (para testes)
+    private val APK = "https://github.com/sangriaman/relogio-voz/releases/download/latest/" +
+        if (android.os.Build.SUPPORTED_32_BIT_ABIS.isEmpty()) "relogio-voz-64.apk" else "relogio-voz.apk"
 
     @Volatile private var running = false
 

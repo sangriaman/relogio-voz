@@ -50,12 +50,17 @@ jobs:
         run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: Preparar APK
-        run: cp app/build/outputs/apk/release/app-release.apk relogio-voz.apk
+        run: |
+          ls app/build/outputs/apk/release/
+          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk relogio-voz.apk
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk relogio-voz-64.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: relogio-voz
-          path: relogio-voz.apk
+          path: |
+            relogio-voz.apk
+            relogio-voz-64.apk
 
       - name: Publicar como "latest"
         # só o ramo main atualiza os relógios; outros ramos só compilam (artefacto)
@@ -64,6 +69,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest relogio-voz.apk \
+          gh release create latest relogio-voz.apk relogio-voz-64.apk \
             --title "Última versão (build ${{ github.run_number }})" \
             --notes "Compilado a partir de ${{ github.sha }}"

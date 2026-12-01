@@ -16,9 +16,16 @@ android {
         targetSdk = 33
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
-        ndk {
-            // O Mi Smart Clock (MT8167) só corre 32 bits
-            abiFilters += listOf("armeabi-v7a")
+    }
+
+    // Um APK por arquitetura: o Mi Smart Clock (MT8167) só corre 32 bits (armeabi-v7a);
+    // o de 64 bits (arm64-v8a) serve só para testar em telemóveis que já não correm 32 bits.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a")
+            isUniversalApk = false
         }
     }
 
