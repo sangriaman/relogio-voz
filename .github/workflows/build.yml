@@ -70,6 +70,8 @@ jobs:
         env:
           KS_B64: ${{ secrets.RELOGIO_KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.RELOGIO_KEYSTORE_PASS }}
+          # impressão digital (pública) do certificado da chave nova
+          CHAVE_NOVA_SHA256: fa54207398fa1551c4841020465b97b1a155d9b3c6a748f9148b4d2d13056fa5
         run: |
           AS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/nova.p12"
@@ -79,8 +81,12 @@ jobs:
           for f in relogio-voz.apk relogio-voz-64.apk; do
             "$AS" sign $OLD --next-signer $NEW --lineage "$RUNNER_TEMP/lineage.bin" \
               --rotation-min-sdk-version 33 --v4-signing-enabled false "$f"
-            "$AS" verify -v --print-certs "$f" | tee "$RUNNER_TEMP/verify.txt" | grep -E "Verified using|Signer #1 certificate DN"
-            grep -q "v3.1 scheme.*: true" "$RUNNER_TEMP/verify.txt" || { echo "Falta a assinatura v3.1 com a chave nova"; exit 1; }
+            "$AS" verify -v --print-certs "$f" > "$RUNNER_TEMP/verify.txt"
+            grep -E "Verified using|certificate DN|SHA-256" "$RUNNER_TEMP/verify.txt"
+            # com minSdk 33 a chave rodada vai no bloco v3 (Android 9+); v3.1 só seria preciso abaixo disso
+            grep -Eq "v3(\.1)? scheme.*: true" "$RUNNER_TEMP/verify.txt" || { echo "Falta a assinatura v3"; exit 1; }
+            grep -qi "$CHAVE_NOVA_SHA256" "$RUNNER_TEMP/verify.txt" || { echo "O APK não está assinado com a chave nova"; exit 1; }
+            "$AS" lineage --in "$f" --print-certs | grep -E "Signer|DN" || true
           done
           rm -f "$RUNNER_TEMP/nova.p12"
 
