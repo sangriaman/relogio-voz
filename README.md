@@ -25,6 +25,15 @@ Carrega no **Tricky**, no mosaico **🎤 Falar** ou no **botão do meio** do rel
 - Todos os dias às **21:30**: "Boa noite, Sofia! Está na hora de dormir." e o ecrã passa a **modo noite** (escuro, só as horas) até de manhã. Tocar no ecrã mostra o ecrã normal durante 1 minuto.
 - Nome e horas mudam-se em ⚙.
 
+## Testes e assinatura
+
+- Os testes (`app/src/test`) correm no GitHub antes de compilar; se algum falhar, nada é
+  publicado e os relógios não recebem a versão.
+- A chave `app/relogio.keystore` é antiga e pública: serve só para a rotação. A chave nova
+  está nos Secrets do repositório (`RELOGIO_KEYSTORE_B64`, `RELOGIO_KEYSTORE_PASS`) e o
+  workflow assina os APKs com rotação de chave (APK Signature Scheme v3.1). Guardar uma
+  cópia da chave nova fora do GitHub: sem ela não há atualizações.
+
 ## Aspeto: Tricky ou Spartan
 
 Em ⚙ → **Aspeto do relógio** escolhe-se entre:

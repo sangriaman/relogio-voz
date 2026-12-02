@@ -9,6 +9,7 @@ import pt.sangriaman.relogiovoz.skills.HomeSkill
 import pt.sangriaman.relogiovoz.skills.MediaSkill
 import pt.sangriaman.relogiovoz.skills.MusicSkill
 import pt.sangriaman.relogiovoz.skills.SearchSkill
+import pt.sangriaman.relogiovoz.skills.Skill
 import pt.sangriaman.relogiovoz.skills.TimerSkill
 import pt.sangriaman.relogiovoz.skills.WeatherSkill
 
@@ -29,15 +30,23 @@ class Brain {
         SearchSkill()
     )
 
-    suspend fun answer(ctx: Context, raw: String): Answer {
+    /** A habilidade com a maior pontuação para esta frase (ou null). Usado também nos testes. */
+    internal fun pick(raw: String): Skill? {
         val n = Txt.norm(raw)
         val t = Txt.tokens(raw)
-        if (t.isEmpty()) return Answer("Não ouvi nada.")
-        val skill = skills
+        if (t.isEmpty()) return null
+        return skills
             .map { it to it.score(n, t).coerceIn(0, 100) }
             .filter { it.second > 0 }
             .maxByOrNull { it.second }
             ?.first
+    }
+
+    suspend fun answer(ctx: Context, raw: String): Answer {
+        val n = Txt.norm(raw)
+        val t = Txt.tokens(raw)
+        if (t.isEmpty()) return Answer("Não ouvi nada.")
+        val skill = pick(raw)
             ?: return Answer("Não sei fazer isso. Posso dizer as horas, o tempo, pesquisar ou tocar música.")
         return try {
             skill.handle(ctx, n, t, raw)

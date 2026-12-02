@@ -69,6 +69,11 @@ android {
         }
     }
 
+    testOptions {
+        // os testes correm no PC (JVM): chamadas ao Android (ex.: Log) devolvem valores por omissão
+        unitTests.isReturnDefaultValues = true
+    }
+
     lint {
         abortOnError = false
         checkReleaseBuilds = false
@@ -92,4 +97,6 @@ dependencies {
 
     // Pesquisa e extração de áudio do YouTube
     implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
+
+    testImplementation("junit:junit:4.13.2")
 }

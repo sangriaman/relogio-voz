@@ -11,6 +11,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # a chave nova vive nos Secrets do repositório (nunca no código)
+      TEM_CHAVE_NOVA: ${{ secrets.RELOGIO_KEYSTORE_B64 != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -46,6 +49,10 @@ jobs:
         with:
           gradle-version: 8.10.2
 
+      - name: Testes
+        # se algum teste falhar, nada é compilado nem publicado
+        run: gradle testReleaseUnitTest --no-daemon
+
       - name: Compilar
         run: gradle assembleRelease --no-daemon --stacktrace
 
@@ -54,6 +61,28 @@ jobs:
           ls app/build/outputs/apk/release/
           cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk relogio-voz.apk
           cp app/build/outputs/apk/release/app-arm64-v8a-release.apk relogio-voz-64.apk
+
+      - name: Assinar com a chave nova (rotação de chave)
+        # A chave antiga (app/relogio.keystore) é pública. A rotação (APK Signature Scheme v3.1)
+        # junta uma "certidão" (lineage) em que a chave antiga passa o testemunho à nova:
+        # os relógios aceitam a atualização sem reinstalar e deixam de aceitar APKs só com a antiga.
+        if: env.TEM_CHAVE_NOVA == 'true'
+        env:
+          KS_B64: ${{ secrets.RELOGIO_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.RELOGIO_KEYSTORE_PASS }}
+        run: |
+          AS="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/nova.p12"
+          OLD="--ks app/relogio.keystore --ks-key-alias relogio --ks-pass pass:relogio"
+          NEW="--ks $RUNNER_TEMP/nova.p12 --ks-type PKCS12 --ks-key-alias relogio2 --ks-pass env:KS_PASS"
+          "$AS" rotate --out "$RUNNER_TEMP/lineage.bin" --old-signer $OLD --new-signer $NEW
+          for f in relogio-voz.apk relogio-voz-64.apk; do
+            "$AS" sign $OLD --next-signer $NEW --lineage "$RUNNER_TEMP/lineage.bin" \
+              --rotation-min-sdk-version 33 --v4-signing-enabled false "$f"
+            "$AS" verify -v --print-certs "$f" | tee "$RUNNER_TEMP/verify.txt" | grep -E "Verified using|Signer #1 certificate DN"
+            grep -q "v3.1 scheme.*: true" "$RUNNER_TEMP/verify.txt" || { echo "Falta a assinatura v3.1 com a chave nova"; exit 1; }
+          done
+          rm -f "$RUNNER_TEMP/nova.p12"
 
       - uses: actions/upload-artifact@v4
         with:
