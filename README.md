@@ -47,10 +47,10 @@ O nome do assistente também se muda em ⚙ (vazio = nome do aspeto).
 
 ## Mosaico Música
 
-Um toque abre a app de YouTube instalada: a escolhida em ⚙ ou, por esta ordem, **NewPipe**
-(F-Droid, sem anúncios; no relógio o YouTube oficial não funciona sem os serviços da Google),
-InterTune, YouTube Music ou YouTube. Um toque longo mostra a lista de sugestões, que o
-assistente toca sozinho.
+Um toque abre a app de música instalada: a escolhida em ⚙ ou, por esta ordem, **InterTune**
+(F-Droid: YouTube Music sem anúncios, só áudio) ou YouTube Music. Nos relógios não se quer
+vídeo. Sem nenhuma destas, ou com um toque longo, aparece a lista de sugestões que o leitor
+da própria app toca (só áudio, o mais leve).
 
 ## Instalar
 

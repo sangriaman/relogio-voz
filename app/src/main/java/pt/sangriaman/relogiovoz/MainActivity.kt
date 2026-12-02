@@ -461,14 +461,14 @@ class MainActivity : Activity() {
     }
 
     /**
-     * Abre a app de YouTube do mosaico Música: a escolhida em ⚙ ou, por ordem, NewPipe
-     * (sem anúncios), InterTune, YouTube Music, YouTube. Devolve false se não houver nenhuma.
+     * Abre a app de música do mosaico Música: a escolhida em ⚙ ou, por ordem, InterTune
+     * (YouTube Music sem anúncios, só áudio) ou YouTube Music. Nos relógios não se quer vídeo.
+     * Devolve false se não houver nenhuma (aí abre a lista do leitor da própria app).
      */
     private fun openMusicApp(): Boolean {
         val chosen = Prefs.get(this, "music_app").trim()
         val apps = listOfNotNull(chosen.ifBlank { null }) + listOf(
-            "org.schabi.newpipe", "dev.skye.intertune",
-            "com.google.android.apps.youtube.music", "com.google.android.youtube",
+            "dev.skye.intertune", "com.google.android.apps.youtube.music",
         )
         for (pkg in apps) {
             val launch = packageManager.getLaunchIntentForPackage(pkg) ?: continue
