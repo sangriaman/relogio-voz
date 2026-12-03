@@ -138,3 +138,9 @@ jobs:
           gh release create latest relogio-voz.apk relogio-voz-64.apk \
             --title "Última versão (build ${{ github.run_number }})" \
             --notes "Compilado a partir de ${{ github.sha }}"
+
+      - name: Avisar os relógios (push pelo ntfy.sh)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          TOPIC=$(grep -oP 'const val TOPIC = "\K[^"]+' app/src/main/java/pt/sangriaman/relogiovoz/PushUpdates.kt)
+          curl -fsS -d "build ${{ github.run_number }}" "https://ntfy.sh/$TOPIC" >/dev/null && echo "Aviso enviado"

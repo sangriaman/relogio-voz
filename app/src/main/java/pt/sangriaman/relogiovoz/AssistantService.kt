@@ -137,16 +137,42 @@ class AssistantService : Service() {
                 delay(15_000L)
             }
         }
-        // verificar atualizações 1 minuto depois de arrancar e depois de 6 em 6 horas
+        // verificar atualizações 1 minuto depois de arrancar e depois de 30 em 30 minutos (reserva)
         scope.launch {
             delay(60_000L)
             while (true) {
                 if (mode == Mode.WAKE || mode == Mode.LOADING) {
                     withContext(Dispatchers.IO) { try { Updater.checkAndInstall(this@AssistantService) } catch (_: Exception) { } }
                 }
-                delay(6 * 60 * 60 * 1000L)
+                delay(30 * 60 * 1000L)
             }
         }
+        // push: o GitHub avisa pelo ntfy.sh quando publica uma versão nova e o relógio atualiza logo
+        scope.launch(Dispatchers.IO) {
+            PushUpdates.listen({ !destroyed }) {
+                scope.launch { pushedUpdate() }
+            }
+        }
+    }
+
+    @Volatile private var pushPending = false
+
+    /** Aviso de versão nova: esperar que o relógio esteja livre (não a falar nem a ouvir) e atualizar. */
+    private suspend fun pushedUpdate() {
+        if (pushPending) return
+        pushPending = true
+        try {
+            // a API do GitHub pode demorar uns segundos a mostrar a versão nova
+            delay(20_000L)
+            repeat(3) { attempt ->
+                var waited = 0
+                while (!(mode == Mode.WAKE || mode == Mode.LOADING) && waited < 60) { delay(30_000L); waited++ }
+                val msg = withContext(Dispatchers.IO) { try { Updater.checkAndInstall(this@AssistantService) } catch (e: Exception) { e.message ?: "" } }
+                Log.i(TAG, "Atualização por push: $msg")
+                if (!msg.startsWith("Já tens")) return
+                delay(60_000L * (attempt + 1))
+            }
+        } finally { pushPending = false }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
