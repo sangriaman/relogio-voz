@@ -111,9 +111,14 @@ object Theme {
     }
 
     /** Opções do mosaico Música (a última abre o teclado). */
-    fun musicPresets(c: Context): Array<String> = if (isSpartan(c)) arrayOf(
-        "Músicas do momento", "Rap tuga", "Rock", "Bandas sonoras de jogos", "Lo-fi para estudar", "✏️ Escrever…"
-    ) else arrayOf(
-        "Músicas infantis", "Canções de embalar", "Panda e os Caricas", "Xana Toc Toc", "Músicas da Disney", "✏️ Escrever…"
-    )
+    fun musicPresets(c: Context): Array<String> {
+        // lista própria definida em ⚙ (separada por vírgulas)
+        val custom = Prefs.get(c, "music_presets").split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val base = when {
+            custom.isNotEmpty() -> custom
+            isSpartan(c) -> listOf("Músicas do momento", "Rap tuga", "Rock", "Bandas sonoras de jogos", "Lo-fi para estudar")
+            else -> listOf("Êxitos do momento", "Pop português", "Taylor Swift", "Olivia Rodrigo", "Música para dançar", "Lo-fi para estudar")
+        }
+        return (base + "✏️ Escrever…").toTypedArray()
+    }
 }

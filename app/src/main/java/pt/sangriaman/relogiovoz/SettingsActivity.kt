@@ -88,6 +88,7 @@ class SettingsActivity : Activity() {
         val city = field(box, "Cidade para a meteorologia", Prefs.city(this))
         val haUrl = field(box, "Endereço do Home Assistant", Prefs.haUrl(this))
         val spotifyName = field(box, "Nome da coluna no Spotify (Spotify Connect; precisa de Premium). Escreve \"não\" para desligar a coluna", if (Prefs.spotifyEnabled(this)) Prefs.spotifyName(this) else "não")
+        val presets = field(box, "Opções do mosaico Música, separadas por vírgulas (vazio = sugestões da app)", Prefs.get(this, "music_presets"))
         val musicApp = field(box, "App do mosaico Música (nome do pacote; vazio = InterTune ou YouTube Music, a primeira instalada)", Prefs.get(this, "music_app"))
         val buttons = field(box, "Botões da casa no ecrã inicial (nomes separados por vírgulas)", Prefs.homeButtons(this).joinToString(", "))
         val haToken = field(box, "Token do Home Assistant (perfil → Segurança → Tokens de longa duração)", Prefs.haToken(this), password = true)
@@ -109,6 +110,7 @@ class SettingsActivity : Activity() {
                 Prefs.save(this@SettingsActivity, "ha_token", haToken.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "home_buttons", buttons.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "music_app", musicApp.text.toString().trim())
+                Prefs.save(this@SettingsActivity, "music_presets", presets.text.toString().trim())
                 val sp = spotifyName.text.toString().trim()
                 val spOff = Txt.norm(sp) == "nao"
                 // se o campo ficou com o nome automático, guardar vazio (assim segue o nome e o género)
