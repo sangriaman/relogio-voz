@@ -122,7 +122,7 @@ object SpotifyConnect {
         pb.environment()["HOME"] = ctx.filesDir.absolutePath
         pb.environment()["TMPDIR"] = ctx.cacheDir.absolutePath
         // registo da descoberta (mDNS) para se perceber porque é que o telemóvel não vê a coluna
-        pb.environment()["RUST_LOG"] = "librespot=info,libmdns=debug"
+        pb.environment()["RUST_LOG"] = "librespot=debug,libmdns=warn,librespot_core::dealer=info,librespot_core::spclient=info"
         val p = pb.start()
         process = p
         // relatório de arranque, enviado sempre (mesmo sem erros), ~45 s depois de arrancar
@@ -199,9 +199,11 @@ object SpotifyConnect {
     @Volatile private var lastDiag = 0L
 
     private fun remember(line: String) {
+        // ruído da descoberta mDNS e dos pedidos HTTP: não interessa ao diagnóstico
+        if (line.contains("libmdns") || line.contains("hyper") || line.contains("received question")) return
         synchronized(recent) {
             recent.addLast(line.take(300))
-            while (recent.size > 40) recent.removeFirst()
+            while (recent.size > 60) recent.removeFirst()
         }
         val l = line.lowercase()
         if (l.contains("error") || l.contains("warn") || l.contains("unavailable") || l.contains("panick") ||
