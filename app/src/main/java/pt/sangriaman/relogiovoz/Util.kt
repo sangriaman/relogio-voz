@@ -12,7 +12,27 @@ object Prefs {
     private fun p(c: Context) = c.getSharedPreferences("manel", Context.MODE_PRIVATE)
 
     /** Nome com que o relógio aparece no Spotify do telemóvel */
-    fun spotifyName(c: Context) = p(c).getString("spotify_name", "")!!.trim().ifBlank { "Relógio da " + childName(c).ifBlank { "Sofia" } }
+    /** "m" (menino) ou "f" (menina); se não estiver definido, adivinha pelo nome */
+    fun childGender(c: Context): String {
+        val g = p(c).getString("child_gender", "")!!.trim().lowercase()
+        if (g.startsWith("m") || g.startsWith("o")) return "m"
+        if (g.startsWith("f") || g.startsWith("a")) return "f"
+        val n = Txt.norm(childName(c)).substringBefore(' ')
+        val masc = setOf("luca", "joshua", "nikita", "jonatha", "elias", "isaias")
+        return if (n.endsWith("a") && n !in masc) "f" else "m"
+    }
+    /** "Relógio do Pedro" / "Relógio da Sofia" */
+    fun spotifyDefaultName(c: Context): String {
+        val name = childName(c).ifBlank { return "Relógio Tricky" }
+        return (if (childGender(c) == "f") "Relógio da " else "Relógio do ") + name
+    }
+    fun spotifyName(c: Context): String {
+        val saved = p(c).getString("spotify_name", "")!!.trim()
+        // nomes antigos gerados automaticamente ("Relógio da X") seguem o género certo
+        val name = childName(c)
+        if (saved.isBlank() || saved == "Relógio da $name" || saved == "Relógio do $name") return spotifyDefaultName(c)
+        return saved
+    }
     fun spotifyEnabled(c: Context) = p(c).getString("spotify_on", "sim") != "nao"
     fun childName(c: Context) = p(c).getString("child", "Sofia")!!.trim()
     /** hora de deitar e de acordar (dias úteis), no formato HH:mm */

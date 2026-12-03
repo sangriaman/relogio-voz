@@ -82,6 +82,7 @@ class SettingsActivity : Activity() {
         box.addView(imageRow)
 
         val child = field(box, "Nome da criança (para o bom dia e a boa noite)", Prefs.childName(this))
+        val gender = field(box, "A criança é menino ou menina? (escreve \"menino\" ou \"menina\")", if (Prefs.childGender(this) == "f") "menina" else "menino")
         val bed = field(box, "Hora de deitar (modo noite e boa noite), ex.: 21:30", Prefs.bedTime(this))
         val wakeup = field(box, "Hora de acordar nos dias úteis (sem despertador ao fim de semana e feriados), ex.: 07:30", Prefs.wakeTime(this))
         val city = field(box, "Cidade para a meteorologia", Prefs.city(this))
@@ -98,7 +99,10 @@ class SettingsActivity : Activity() {
                 Prefs.save(this@SettingsActivity, "theme", newTheme)
                 Prefs.save(this@SettingsActivity, "assistant", assistant.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "city", city.text.toString().trim())
+                val oldSpotify = Prefs.spotifyName(this@SettingsActivity)
                 Prefs.save(this@SettingsActivity, "child", child.text.toString().trim())
+                val g = Txt.norm(gender.text.toString())
+                Prefs.save(this@SettingsActivity, "child_gender", if (g.startsWith("menina") || g.startsWith("f")) "f" else if (g.isBlank()) "" else "m")
                 Prefs.save(this@SettingsActivity, "bed", bed.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "wakeup", wakeup.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "ha_url", haUrl.text.toString().trim())
@@ -107,10 +111,12 @@ class SettingsActivity : Activity() {
                 Prefs.save(this@SettingsActivity, "music_app", musicApp.text.toString().trim())
                 val sp = spotifyName.text.toString().trim()
                 val spOff = Txt.norm(sp) == "nao"
+                // se o campo ficou com o nome automático, guardar vazio (assim segue o nome e o género)
+                val spAuto = sp.isBlank() || sp == oldSpotify && oldSpotify.startsWith("Relógio d")
+                if (!spOff) Prefs.save(this@SettingsActivity, "spotify_name", if (spAuto) "" else sp)
                 val spChanged = spOff != !Prefs.spotifyEnabled(this@SettingsActivity) ||
-                    (!spOff && sp != Prefs.spotifyName(this@SettingsActivity))
+                    (!spOff && Prefs.spotifyName(this@SettingsActivity) != oldSpotify)
                 Prefs.save(this@SettingsActivity, "spotify_on", if (spOff) "nao" else "sim")
-                if (!spOff) Prefs.save(this@SettingsActivity, "spotify_name", sp)
                 if (spChanged) {
                     val ctx = applicationContext
                     Thread { if (spOff) SpotifyConnect.stop() else SpotifyConnect.restart(ctx) }.start()
