@@ -138,6 +138,15 @@ class SettingsActivity : Activity() {
             setOnClickListener { update(this) }
         })
 
+        box.addView(Button(this).apply {
+            text = "Enviar registo do Spotify (diagnóstico)"
+            isAllCaps = false
+            setOnClickListener {
+                SpotifyConnect.report("enviado à mão nas definições")
+                text = "Registo enviado ✔"
+            }
+        })
+
         setContentView(ScrollView(this).apply { addView(box) })
     }
 
