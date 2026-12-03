@@ -42,6 +42,7 @@ object SpotifyConnect {
         appCtx = ctx.applicationContext
         if (!available(ctx)) {
             Log.w(TAG, "librespot não está incluído neste APK")
+            report("o librespot não está no APK ou não é executável (${binary(ctx).absolutePath}, existe=${binary(ctx).exists()})")
             return
         }
         if (!Prefs.spotifyEnabled(ctx)) return
@@ -82,6 +83,9 @@ object SpotifyConnect {
                 runOnce(ctx)
             } catch (e: Exception) {
                 Log.w(TAG, "librespot falhou", e)
+                // ex.: o Android não deixou executar o binário — antes isto não chegava ao diagnóstico
+                remember("ERRO ao arrancar o librespot: $e")
+                report("não consegui arrancar o librespot")
             }
             if (!running) break
             setPlaying(false, null)
@@ -117,8 +121,15 @@ object SpotifyConnect {
         val pb = ProcessBuilder(cmd)
         pb.environment()["HOME"] = ctx.filesDir.absolutePath
         pb.environment()["TMPDIR"] = ctx.cacheDir.absolutePath
+        // registo da descoberta (mDNS) para se perceber porque é que o telemóvel não vê a coluna
+        pb.environment()["RUST_LOG"] = "librespot=info,libmdns=debug"
         val p = pb.start()
         process = p
+        // relatório de arranque, enviado sempre (mesmo sem erros), ~45 s depois de arrancar
+        Thread({
+            val slept = try { Thread.sleep(45_000); true } catch (_: InterruptedException) { false }
+            if (slept && process === p) report("arranque: librespot a correr=${p.isAlive}")
+        }, "spotify-arranque").apply { isDaemon = true; start() }
 
         val errThread = Thread({ readEvents(p.errorStream) }, "spotify-eventos").apply { isDaemon = true; start() }
         pumpAudio(p.inputStream)
@@ -203,20 +214,49 @@ object SpotifyConnect {
         if (now - lastDiag < 20_000) return
         lastDiag = now
         Thread {
-            try {
-                Thread.sleep(6000) // juntar as linhas seguintes ao erro
-                val text = synchronized(recent) { recent.joinToString("\n") }
-                val ctx = appCtx
-                val who = if (ctx != null) Prefs.spotifyName(ctx) else "relógio"
-                val req = okhttp3.Request.Builder()
-                    .url("https://ntfy.sh/$DIAG_TOPIC")
-                    .header("Title", "Spotify: erro no $who")
-                    .post(okhttp3.RequestBody.create(null, text.take(3800).toByteArray()))
-                    .build()
-                Http.client.newCall(req).execute().close()
-            } catch (e: Exception) { Log.w(TAG, "Diagnóstico não enviado", e) }
+            try { Thread.sleep(6000) } catch (_: InterruptedException) { } // juntar as linhas seguintes ao erro
+            post("erro", null)
         }.start()
     }
+
+    /** Envia já um relatório para o canal de diagnóstico, haja ou não erros. */
+    fun report(reason: String) {
+        Thread { post(reason, reason) }.start()
+    }
+
+    private fun post(kind: String, reason: String?) {
+        try {
+            val ctx = appCtx
+            val who = try { if (ctx != null) Prefs.spotifyName(ctx) else "relógio" } catch (_: Exception) { "relógio" }
+            val head = StringBuilder()
+            if (reason != null) head.append(reason).append('\n')
+            try {
+                if (ctx != null) {
+                    val v = ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
+                    head.append("versão ").append(v)
+                    head.append(" · ligado=").append(Prefs.spotifyEnabled(ctx))
+                }
+                head.append(" · multicast=").append(multicast?.isHeld == true)
+                val ips = java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+                    .filter { it.isUp && !it.isLoopback }
+                    .flatMap { i -> i.inetAddresses.toList().filterIsInstance<java.net.Inet4Address>().map { "${i.name}=${it.hostAddress}" } }
+                head.append(" · IP ").append(ips.joinToString(", ").ifBlank { "nenhum" }).append('\n')
+            } catch (_: Exception) { }
+            val text = head.toString() + synchronized(recent) { recent.joinToString("\n") }
+            val req = okhttp3.Request.Builder()
+                .url("https://ntfy.sh/$DIAG_TOPIC")
+                .header("Title", "Spotify: $kind no $who".take(120).toAsciiHeader())
+                .post(okhttp3.RequestBody.create(null, text.take(3800).toByteArray()))
+                .build()
+            Http.client.newCall(req).execute().close()
+        } catch (e: Exception) { Log.w(TAG, "Diagnóstico não enviado", e) }
+    }
+
+    /** Os cabeçalhos HTTP do OkHttp só aceitam ASCII: "Relógio" fazia falhar o envio. */
+    private fun String.toAsciiHeader(): String =
+        java.text.Normalizer.normalize(this, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "")
+            .filter { it.code in 0x20..0x7e }
 
     private fun readEvents(err: InputStream) {
         try {
