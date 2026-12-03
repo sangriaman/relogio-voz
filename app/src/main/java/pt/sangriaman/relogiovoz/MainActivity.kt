@@ -116,7 +116,11 @@ class MainActivity : Activity() {
 
     // Sendo o ecrã inicial, o botão "voltar" não deve fechar a app.
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK) return true
+        // no relógio (ecrã inicial) o Voltar não faz nada; numa TV volta ao launcher da TV
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (isDefaultHome()) return true
+            finish(); return true
+        }
         // Botão do meio do relógio (KEY_MICMUTE no Linux = KEYCODE_MUTE no Android)
         if (keyCode == KeyEvent.KEYCODE_MUTE || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE || event?.scanCode == 248) {
             if (event?.repeatCount == 0) AssistantService.instance?.listenForCommand()
@@ -394,6 +398,8 @@ class MainActivity : Activity() {
         homeRow = LinearLayout(this).apply { visibility = View.GONE }
 
         grid.addView(row(1.35f, clockTile to 1f))
+        if (resources.configuration.navigation == android.content.res.Configuration.NAVIGATION_DPAD ||
+            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) clockTile.post { clockTile.requestFocus() }
         grid.addView(row(1.15f, weatherTile to 1.15f, musicTile to 1f))
         grid.addView(row(0.9f, radioTile to 1f, talkTile to 1f, appsTile to 1f))
         grid.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)).apply { topMargin = dp(4) })
@@ -415,6 +421,30 @@ class MainActivity : Activity() {
         return r
     }
 
+    /**
+     * Comando da TV (sticks Android TV): o mosaico pode receber o foco das setas,
+     * fica com contorno branco e um pouco maior quando está selecionado, e o OK carrega nele.
+     */
+    private fun tvFocusable(v: View) {
+        v.isFocusable = true
+        val ring = android.graphics.drawable.GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(4), Color.WHITE)
+            cornerRadius = dp(10).toFloat()
+        }
+        v.setOnFocusChangeListener { view, has ->
+            view.foreground = if (has) ring else null
+            view.animate().scaleX(if (has) 1.05f else 1f).scaleY(if (has) 1.05f else 1f).setDuration(120).start()
+            view.translationZ = if (has) dp(6).toFloat() else 0f
+        }
+    }
+
+    /** O Tricky é o ecrã inicial escolhido? (no relógio sim; num stick de TV normalmente não) */
+    private fun isDefaultHome(): Boolean = try {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        packageManager.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
+    } catch (_: Exception) { true }
+
     /** Mosaico vazio (cor lisa, cantos retos) que escurece ao tocar. */
     private fun tileBox(color: Int, onClick: () -> Unit) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -422,6 +452,7 @@ class MainActivity : Activity() {
         setPadding(dp(8), dp(6), dp(8), dp(6))
         isClickable = true
         setOnClickListener { onClick() }
+        tvFocusable(this)
         setOnTouchListener { v, e ->
             when (e.action) {
                 android.view.MotionEvent.ACTION_DOWN -> { v.alpha = 0.7f; v.scaleX = 0.97f; v.scaleY = 0.97f }
@@ -457,6 +488,7 @@ class MainActivity : Activity() {
         gravity = Gravity.CENTER
         background = Theme.tile(pal, pal.tBar, resources.displayMetrics.density, mark = false)
         setOnClickListener { onClick() }
+        tvFocusable(this)
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { rightMargin = dp(4) }
     }
 
