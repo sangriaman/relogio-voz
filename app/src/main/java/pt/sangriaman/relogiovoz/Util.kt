@@ -34,6 +34,8 @@ object Prefs {
         return saved
     }
     fun spotifyEnabled(c: Context) = p(c).getString("spotify_on", "sim") != "nao"
+    /** Spotify pelo PC (add-on "Tricky Spotify" no Home Assistant): "4710" ou "endereço:porta"; vazio = librespot no relógio */
+    fun spotifyPc(c: Context) = p(c).getString("spotify_pc", "")!!.trim()
     fun childName(c: Context) = p(c).getString("child", "Sofia")!!.trim()
     /** hora de deitar e de acordar (dias úteis), no formato HH:mm */
     fun bedTime(c: Context) = p(c).getString("bed", "21:30")!!.trim()

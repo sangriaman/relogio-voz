@@ -88,6 +88,7 @@ class SettingsActivity : Activity() {
         val city = field(box, "Cidade para a meteorologia", Prefs.city(this))
         val haUrl = field(box, "Endereço do Home Assistant", Prefs.haUrl(this))
         val spotifyName = field(box, "Nome da coluna no Spotify (Spotify Connect; precisa de Premium). Escreve \"não\" para desligar a coluna", if (Prefs.spotifyEnabled(this)) Prefs.spotifyName(this) else "não")
+        val spotifyPc = field(box, "Spotify pelo Home Assistant (add-on Tricky Spotify): porta deste relógio, ex.: 4710 (ou endereço:porta). Vazio = coluna no próprio relógio", Prefs.spotifyPc(this))
         val musicApp = field(box, "App do mosaico Música (nome do pacote; vazio = InterTune ou YouTube Music, a primeira instalada)", Prefs.get(this, "music_app"))
         val buttons = field(box, "Botões da casa no ecrã inicial (nomes separados por vírgulas)", Prefs.homeButtons(this).joinToString(", "))
         val haToken = field(box, "Token do Home Assistant (perfil → Segurança → Tokens de longa duração)", Prefs.haToken(this), password = true)
@@ -100,6 +101,8 @@ class SettingsActivity : Activity() {
                 Prefs.save(this@SettingsActivity, "assistant", assistant.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "city", city.text.toString().trim())
                 val oldSpotify = Prefs.spotifyName(this@SettingsActivity)
+                val oldPc = Prefs.spotifyPc(this@SettingsActivity)
+                val oldHa = Prefs.haUrl(this@SettingsActivity)
                 Prefs.save(this@SettingsActivity, "child", child.text.toString().trim())
                 val g = Txt.norm(gender.text.toString())
                 Prefs.save(this@SettingsActivity, "child_gender", if (g.startsWith("menina") || g.startsWith("f")) "f" else if (g.isBlank()) "" else "m")
@@ -114,7 +117,10 @@ class SettingsActivity : Activity() {
                 // se o campo ficou com o nome automático, guardar vazio (assim segue o nome e o género)
                 val spAuto = sp.isBlank() || sp == oldSpotify && oldSpotify.startsWith("Relógio d")
                 if (!spOff) Prefs.save(this@SettingsActivity, "spotify_name", if (spAuto) "" else sp)
-                val spChanged = spOff != !Prefs.spotifyEnabled(this@SettingsActivity) ||
+                Prefs.save(this@SettingsActivity, "spotify_pc", spotifyPc.text.toString().trim())
+                val spChanged = oldPc != Prefs.spotifyPc(this@SettingsActivity) ||
+                    (Prefs.spotifyPc(this@SettingsActivity).isNotBlank() && oldHa != Prefs.haUrl(this@SettingsActivity)) ||
+                    spOff != !Prefs.spotifyEnabled(this@SettingsActivity) ||
                     (!spOff && Prefs.spotifyName(this@SettingsActivity) != oldSpotify)
                 Prefs.save(this@SettingsActivity, "spotify_on", if (spOff) "nao" else "sim")
                 if (spChanged) {
