@@ -40,6 +40,14 @@ object SpotifyConnect {
     fun start(ctx: Context) {
         if (running) return
         appCtx = ctx.applicationContext
+        if (Prefs.spotifyPc(ctx).isNotBlank()) {
+            // modo PC: a coluna oficial (Spotify Soloist) corre no Home Assistant e o som vem pela rede
+            if (!Prefs.spotifyEnabled(ctx)) return
+            running = true
+            val g = ++pcGen
+            Thread({ loopPc(g) }, "spotify-pc").start()
+            return
+        }
         if (!available(ctx)) {
             Log.w(TAG, "librespot não está incluído neste APK")
             report("o librespot não está no APK ou não é executável (${binary(ctx).absolutePath}, existe=${binary(ctx).exists()})")
@@ -53,6 +61,9 @@ object SpotifyConnect {
 
     fun stop() {
         running = false
+        pcGen++
+        try { pcSocket?.close() } catch (_: Exception) { }
+        pcSocket = null
         try { process?.destroy() } catch (_: Exception) { }
         process = null
         releaseTrack()
@@ -138,6 +149,100 @@ object SpotifyConnect {
         remember("librespot saiu (código ${try { p.exitValue() } catch (_: Exception) { -1 }}) — fail")
         Log.i(TAG, "librespot saiu com o código ${try { p.exitValue() } catch (_: Exception) { -1 }}")
         process = null
+    }
+
+    // --- modo PC: o add-on "Tricky Spotify" do Home Assistant serve o som em PCM numa porta TCP ---
+
+    /** "4710" (usa o anfitrião do Home Assistant) ou "endereço:porta". */
+    private fun pcAddress(ctx: Context): Pair<String, Int>? {
+        val v = Prefs.spotifyPc(ctx)
+        val port = v.substringAfterLast(':').trim().toIntOrNull() ?: return null
+        var host = if (v.contains(':')) v.substringBeforeLast(':').trim() else ""
+        if (host.isBlank()) host = try { android.net.Uri.parse(Prefs.haUrl(ctx)).host.orEmpty() } catch (_: Exception) { "" }
+        return if (host.isBlank()) null else host to port
+    }
+
+    @Volatile private var pcGen = 0
+    @Volatile private var pcSocket: java.net.Socket? = null
+
+    private fun loopPc(g: Int) {
+        val ctx = appCtx ?: return
+        var fails = 0
+        fun alive() = running && pcGen == g
+        while (alive()) {
+            val addr = pcAddress(ctx)
+            if (addr == null) {
+                if (fails == 0) report("modo PC: falta o endereço (põe o endereço do Home Assistant ou endereço:porta)")
+                fails++
+            } else {
+                try {
+                    java.net.Socket().use { s ->
+                        pcSocket = s
+                        s.connect(java.net.InetSocketAddress(addr.first, addr.second), 5000)
+                        s.soTimeout = 20_000
+                        s.tcpNoDelay = true
+                        if (fails > 0) remember("ligado outra vez ao PC ${addr.first}:${addr.second}")
+                        fails = 0
+                        Log.i(TAG, "Ligado ao PC ${addr.first}:${addr.second}")
+                        pumpPc(s.getInputStream()) { alive() }
+                    }
+                } catch (e: Exception) {
+                    if (!alive()) break
+                    // avisa só na 1.ª falha seguida (com o PC desligado não enche o canal de avisos)
+                    if (fails == 0) { remember("ERRO na ligação ao PC ${addr.first}:${addr.second}: $e"); report("modo PC: sem ligação ao som") }
+                    fails++
+                }
+            }
+            if (!alive()) break
+            setPlaying(false, null)
+            val wait = (5_000L * (1 shl (fails - 1).coerceIn(0, 4))).coerceAtMost(60_000L)
+            try { Thread.sleep(wait) } catch (_: InterruptedException) { break }
+        }
+    }
+
+    /**
+     * O PC manda sempre som (silêncio quando o Spotify está parado). Só se abre o altifalante
+     * quando chega som a sério, e fecha-se depois de 3 s de silêncio.
+     */
+    private fun pumpPc(input: InputStream, alive: () -> Boolean) {
+        val minBuf = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+        val buf = ByteArray(8192)
+        var lastSound = 0L
+        try {
+            while (alive()) {
+                val n = input.read(buf)
+                if (n < 0) break
+                if (n == 0) continue
+                val now = System.currentTimeMillis()
+                if (!silent(buf, n)) lastSound = now
+                if (now - lastSound > 3_000) {
+                    if (track != null) { releaseTrack(); setPlaying(false, null) }
+                    continue
+                }
+                val t = track ?: createTrack(minBuf).also { track = it; setPlaying(true, title) }
+                var off = 0
+                while (off < n) {
+                    val w = t.write(buf, off, n - off)
+                    if (w <= 0) break
+                    off += w
+                }
+            }
+        } catch (e: Exception) {
+            if (alive()) { Log.w(TAG, "Erro no som do PC", e); remember("ERRO no som do PC: $e") }
+        } finally {
+            releaseTrack()
+        }
+    }
+
+    /** PCM 16 bits: silêncio = todas as amostras quase a zero. */
+    private fun silent(b: ByteArray, n: Int): Boolean {
+        var i = 0
+        while (i + 1 < n) {
+            val v = (b[i].toInt() and 0xff) or (b[i + 1].toInt() shl 8)
+            if (v > 16 || v < -16) return false
+            i += 2
+        }
+        return true
     }
 
     /** Copia o PCM do librespot para o altifalante. */
@@ -237,6 +342,7 @@ object SpotifyConnect {
                     head.append(" · ligado=").append(Prefs.spotifyEnabled(ctx))
                 }
                 head.append(" · multicast=").append(multicast?.isHeld == true)
+                if (ctx != null && Prefs.spotifyPc(ctx).isNotBlank()) head.append(" · modo PC ").append(Prefs.spotifyPc(ctx))
                 val ips = java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
                     .filter { it.isUp && !it.isLoopback }
                     .flatMap { i -> i.inetAddresses.toList().filterIsInstance<java.net.Inet4Address>().map { "${i.name}=${it.hostAddress}" } }
