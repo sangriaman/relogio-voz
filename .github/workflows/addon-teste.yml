@@ -1,0 +1,31 @@
+name: Testar add-on Tricky Spotify
+
+on:
+  push:
+    branches: ["**"]
+    paths: ["tricky-spotify/**", ".github/workflows/addon-teste.yml"]
+  workflow_dispatch:
+
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir a imagem do add-on
+        run: docker build -t tricky-spotify tricky-spotify
+
+      - name: Arrancar com uma chave falsa e verificar o som
+        run: |
+          mkdir -p dados
+          echo '{"api_key":"chave-de-teste","relogios":[{"nome":"Teste A","porta":4710},{"nome":"Teste B","porta":4711}]}' > dados/options.json
+          docker run -d --name t --network host -v "$PWD/dados:/data" tricky-spotify
+          sleep 45
+          docker logs t 2>&1 | sed 's/chave-de-teste/***/g' | tail -60
+          echo "--- dependências do Soloist"
+          docker exec t sh -c 'ldd /data/bin/soloist; /data/bin/soloist --version; /data/bin/soloist --help | head -40' || true
+          echo "--- processos"
+          docker exec t ps -ef | sed 's/chave-de-teste/***/g'
+          echo "--- som na porta 4710 (deve chegar PCM, silêncio = zeros)"
+          timeout 3 bash -c 'cat < /dev/tcp/127.0.0.1/4710' | wc -c
+          docker exec t pactl list short sink-inputs || true

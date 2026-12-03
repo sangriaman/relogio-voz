@@ -1,0 +1,24 @@
+name: Tricky Spotify (Soloist)
+version: "1.0.0"
+slug: tricky_spotify
+description: Colunas Spotify oficiais (Spotify Soloist) para os relógios Tricky; o som segue pela rede para o relógio.
+url: https://github.com/sangriaman/relogio-voz
+arch:
+  - amd64
+init: false
+startup: application
+boot: auto
+# precisa da rede da máquina para o Spotify do telemóvel descobrir as colunas (mDNS)
+host_network: true
+options:
+  api_key: ""
+  relogios:
+    - nome: "Relógio do Pedro"
+      porta: 4710
+    - nome: "Relógio da Sofia"
+      porta: 4711
+schema:
+  api_key: password
+  relogios:
+    - nome: str
+      porta: port
