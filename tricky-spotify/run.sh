@@ -46,7 +46,8 @@ for i in $(seq 0 $((N - 1))); do
   P=$(jq -r ".relogios[$i].porta" "$OPT")
   ARGS+=(--load="module-null-sink sink_name=r$P rate=44100 channels=2")
 done
-pulseaudio "${ARGS[@]}" --log-target=stderr --log-level=error &
+# (sem D-Bus no contentor: os avisos do PulseAudio sobre isso são inofensivos e ficam calados)
+pulseaudio "${ARGS[@]}" --log-target=stderr --log-level=error 2>/dev/null &
 for _ in $(seq 1 50); do [ -S /tmp/pulse.sock ] && break; sleep 0.2; done
 pactl list short sinks || { log "ERRO: o PulseAudio não arrancou"; sleep 60; exit 1; }
 
@@ -66,7 +67,9 @@ start_one() {
   local i=$1 NOME P
   NOME=$(jq -r ".relogios[$i].nome" "$OPT"); P=$(jq -r ".relogios[$i].porta" "$OPT")
   mkdir -p "/data/inst/$P" "/tmp/cache/$P"
-  PULSE_SINK="r$P" "$BIN" --device-name "$NOME" --api-key "$KEY" \
+  # a chave fica guardada na pasta de dados (não aparece na lista de processos)
+  printf '%s\n' "$KEY" | "$BIN" setup-api-key --data-dir "/data/inst/$P" >/dev/null 2>&1 || log "AVISO: não consegui guardar a chave para \"$NOME\""
+  PULSE_SINK="r$P" "$BIN" --device-name "$NOME" \
     --data-dir "/data/inst/$P" --cache-dir "/tmp/cache/$P" --cache-size 200 \
     2>&1 | sed -u "s/^/[$NOME] /" &
   PID[$i]=$!; STARTED[$i]=$(date +%s)
