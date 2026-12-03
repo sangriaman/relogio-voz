@@ -12,6 +12,7 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -120,7 +121,8 @@ class AssistantService : Service() {
         // No LineageOS do relógio o botão do meio funciona como botão de desligar o ecrã.
         // Se o ecrã apagar com o Tricky à frente (que o mantém sempre aceso), foi o botão:
         // volta a acender e põe o Tricky a ouvir.
-        registerReceiver(screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF), Context.RECEIVER_NOT_EXPORTED)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF), Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF))
         scope.launch { loadModel() }
         // coluna Spotify Connect (o relógio aparece no Spotify do telemóvel)
         SpotifyConnect.start(this)
@@ -210,10 +212,10 @@ class AssistantService : Service() {
             .setContentIntent(open)
             .setOngoing(true)
             .build()
-        startForeground(
+        if (Build.VERSION.SDK_INT >= 29) startForeground(
             1, n,
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-        )
+        ) else startForeground(1, n)
     }
 
     // ---------------------------------------------------------------- voz (saída)

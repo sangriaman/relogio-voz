@@ -12,7 +12,7 @@ android {
     defaultConfig {
         applicationId = "pt.sangriaman.relogiovoz"
         // O relógio corre LineageOS 20 (Android 13 = API 33)
-        minSdk = 33
+        minSdk = 28
         targetSdk = 33
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
