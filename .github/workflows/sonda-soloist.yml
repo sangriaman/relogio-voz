@@ -1,0 +1,20 @@
+name: Sonda Soloist
+on: push
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sL https://developer.spotify.com/documentation/soloist/reference/downloads-and-updates -o p.html
+          grep -oE 'https?://[^"'"'"' ]*soloist[^"'"'"' ]*\.(tar\.gz|zip)' p.html | sort -u | tee links.txt
+          grep -oE '"[^"]*soloist_release[^"]*"' p.html | sort -u | head
+          for a in arm32 arm64; do
+            u=$(grep "soloist_release_$a.tar.gz" links.txt | head -1); [ -z "$u" ] && continue
+            mkdir $a && curl -sL "$u" | tar xz -C $a
+            echo "== $a"; find $a -type f | head; f=$(find $a -name soloist -type f | head -1)
+            file $f; ls -la $f
+            readelf -l $f | grep -i interpreter || echo "sem interpretador (estático?)"
+            readelf -d $f | grep NEEDED || true
+            strings $f | grep -iE 'alsa|pulse|libasound|pipewire|stdout|--backend|--audio|GLIBC_2\.[0-9]+' | sort -u | head -40
+            $f --help 2>&1 | head -60 || true
+          done
