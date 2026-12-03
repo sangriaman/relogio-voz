@@ -86,6 +86,7 @@ class SettingsActivity : Activity() {
         val wakeup = field(box, "Hora de acordar nos dias úteis (sem despertador ao fim de semana e feriados), ex.: 07:30", Prefs.wakeTime(this))
         val city = field(box, "Cidade para a meteorologia", Prefs.city(this))
         val haUrl = field(box, "Endereço do Home Assistant", Prefs.haUrl(this))
+        val spotifyName = field(box, "Nome da coluna no Spotify (Spotify Connect; precisa de Premium). Escreve \"não\" para desligar a coluna", if (Prefs.spotifyEnabled(this)) Prefs.spotifyName(this) else "não")
         val musicApp = field(box, "App do mosaico Música (nome do pacote; vazio = InterTune ou YouTube Music, a primeira instalada)", Prefs.get(this, "music_app"))
         val buttons = field(box, "Botões da casa no ecrã inicial (nomes separados por vírgulas)", Prefs.homeButtons(this).joinToString(", "))
         val haToken = field(box, "Token do Home Assistant (perfil → Segurança → Tokens de longa duração)", Prefs.haToken(this), password = true)
@@ -104,6 +105,16 @@ class SettingsActivity : Activity() {
                 Prefs.save(this@SettingsActivity, "ha_token", haToken.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "home_buttons", buttons.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "music_app", musicApp.text.toString().trim())
+                val sp = spotifyName.text.toString().trim()
+                val spOff = Txt.norm(sp) == "nao"
+                val spChanged = spOff != !Prefs.spotifyEnabled(this@SettingsActivity) ||
+                    (!spOff && sp != Prefs.spotifyName(this@SettingsActivity))
+                Prefs.save(this@SettingsActivity, "spotify_on", if (spOff) "nao" else "sim")
+                if (!spOff) Prefs.save(this@SettingsActivity, "spotify_name", sp)
+                if (spChanged) {
+                    val ctx = applicationContext
+                    Thread { if (spOff) SpotifyConnect.stop() else SpotifyConnect.restart(ctx) }.start()
+                }
                 Prefs.touchUi(this@SettingsActivity)
                 AssistantService.instance?.listenForWakeWord()
                 Toast.makeText(this@SettingsActivity, "Guardado", Toast.LENGTH_SHORT).show()

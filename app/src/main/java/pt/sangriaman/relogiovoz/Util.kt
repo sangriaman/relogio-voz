@@ -11,6 +11,9 @@ import java.util.concurrent.TimeUnit
 object Prefs {
     private fun p(c: Context) = c.getSharedPreferences("manel", Context.MODE_PRIVATE)
 
+    /** Nome com que o relógio aparece no Spotify do telemóvel */
+    fun spotifyName(c: Context) = p(c).getString("spotify_name", "")!!.trim().ifBlank { "Relógio da " + childName(c).ifBlank { "Sofia" } }
+    fun spotifyEnabled(c: Context) = p(c).getString("spotify_on", "sim") != "nao"
     fun childName(c: Context) = p(c).getString("child", "Sofia")!!.trim()
     /** hora de deitar e de acordar (dias úteis), no formato HH:mm */
     fun bedTime(c: Context) = p(c).getString("bed", "21:30")!!.trim()

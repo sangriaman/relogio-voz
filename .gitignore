@@ -4,3 +4,4 @@ local.properties
 *.iml
 .idea/
 app/src/main/assets/voz/
+app/src/main/jniLibs/

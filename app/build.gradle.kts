@@ -58,6 +58,8 @@ android {
     }
 
     packaging {
+        // o librespot (Spotify Connect) é um executável disfarçado de .so: tem de ficar extraído no disco
+        jniLibs { useLegacyPackaging = true }
         resources {
             excludes += setOf(
                 "META-INF/DEPENDENCIES",

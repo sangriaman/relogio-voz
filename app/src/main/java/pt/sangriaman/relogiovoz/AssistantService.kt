@@ -122,6 +122,8 @@ class AssistantService : Service() {
         // volta a acender e põe o Tricky a ouvir.
         registerReceiver(screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF), Context.RECEIVER_NOT_EXPORTED)
         scope.launch { loadModel() }
+        // coluna Spotify Connect (o relógio aparece no Spotify do telemóvel)
+        SpotifyConnect.start(this)
         // rotina da Sofia: "bom dia" nos dias úteis e "boa noite" à hora de deitar
         scope.launch {
             while (true) {
@@ -160,6 +162,7 @@ class AssistantService : Service() {
         try { player?.release() } catch (_: Exception) { }
         player = null
         Radio.release()
+        SpotifyConnect.stop()
         wakeLock?.let { if (it.isHeld) it.release() }
         try { unregisterReceiver(screenOff) } catch (_: Exception) { }
         scope.cancel()
