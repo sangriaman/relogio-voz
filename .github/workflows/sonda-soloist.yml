@@ -5,16 +5,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -sL https://developer.spotify.com/documentation/soloist/reference/downloads-and-updates -o p.html
-          grep -oE 'https?://[^"'"'"' ]*soloist[^"'"'"' ]*\.(tar\.gz|zip)' p.html | sort -u | tee links.txt
-          grep -oE '"[^"]*soloist_release[^"]*"' p.html | sort -u | head
-          for a in arm32 arm64; do
-            u=$(grep "soloist_release_$a.tar.gz" links.txt | head -1); [ -z "$u" ] && continue
-            mkdir $a && curl -sL "$u" | tar xz -C $a
-            echo "== $a"; find $a -type f | head; f=$(find $a -name soloist -type f | head -1)
-            file $f; ls -la $f
-            readelf -l $f | grep -i interpreter || echo "sem interpretador (estático?)"
-            readelf -d $f | grep NEEDED || true
-            strings $f | grep -iE 'alsa|pulse|libasound|pipewire|stdout|--backend|--audio|GLIBC_2\.[0-9]+' | sort -u | head -40
-            $f --help 2>&1 | head -60 || true
-          done
+          sudo apt-get -qq update >/dev/null && sudo apt-get -qq install -y qemu-user libc6-arm64-cross libgcc-s1-arm64-cross libatomic1-arm64-cross >/dev/null
+          mkdir a && curl -sL https://soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz | tar xz -C a
+          R=/usr/aarch64-linux-gnu
+          run(){ qemu-aarch64 -L $R a/soloist "$@" 2>&1 | head -150; }
+          run --version; echo ======; run --help; echo ======
+          run --list-audio-devices 2>&1 | head; echo =====
+          head -80 a/CHANGELOG.md
+          strings a/soloist | grep -iE '^ *-[-a-z]|alsa|driver|stdout|pipe|fifo|file' | sort -u | head -80
