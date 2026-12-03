@@ -181,6 +181,40 @@ object SpotifyConnect {
 
     private var title: String? = null
 
+    // --- diagnóstico: últimas linhas do librespot, enviadas para um canal ntfy quando há erros
+    const val DIAG_TOPIC = "tricky-diag-k2ws14am929"
+    private val recent = ArrayDeque<String>()
+    @Volatile private var lastDiag = 0L
+
+    private fun remember(line: String) {
+        synchronized(recent) {
+            recent.addLast(line.take(300))
+            while (recent.size > 25) recent.removeFirst()
+        }
+        val l = line.lowercase()
+        if (l.contains("error") || l.contains("warn") || l.contains("unavailable") || l.contains("panick")) sendDiag()
+    }
+
+    private fun sendDiag() {
+        val now = System.currentTimeMillis()
+        if (now - lastDiag < 45_000) return
+        lastDiag = now
+        Thread {
+            try {
+                Thread.sleep(3000) // juntar as linhas seguintes ao erro
+                val text = synchronized(recent) { recent.joinToString("\n") }
+                val ctx = appCtx
+                val who = if (ctx != null) Prefs.spotifyName(ctx) else "relógio"
+                val req = okhttp3.Request.Builder()
+                    .url("https://ntfy.sh/$DIAG_TOPIC")
+                    .header("Title", "Spotify: erro no $who")
+                    .post(okhttp3.RequestBody.create(null, text.take(3800).toByteArray()))
+                    .build()
+                Http.client.newCall(req).execute().close()
+            } catch (e: Exception) { Log.w(TAG, "Diagnóstico não enviado", e) }
+        }.start()
+    }
+
     private fun readEvents(err: InputStream) {
         try {
             err.bufferedReader().forEachLine { line ->
@@ -195,8 +229,10 @@ object SpotifyConnect {
                         "paused" -> setPlaying(false, title)
                         "stopped", "session_disconnected" -> { title = null; setPlaying(false, null) }
                     }
+                    remember(line)
                 } else {
                     Log.i(TAG, line)
+                    remember(line)
                 }
             }
         } catch (_: Exception) { }
