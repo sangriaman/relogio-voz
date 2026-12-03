@@ -124,6 +124,7 @@ object SpotifyConnect {
         pumpAudio(p.inputStream)
         try { p.waitFor() } catch (_: InterruptedException) { }
         errThread.join(1000)
+        remember("librespot saiu (código ${try { p.exitValue() } catch (_: Exception) { -1 }}) — fail")
         Log.i(TAG, "librespot saiu com o código ${try { p.exitValue() } catch (_: Exception) { -1 }}")
         process = null
     }
@@ -189,19 +190,21 @@ object SpotifyConnect {
     private fun remember(line: String) {
         synchronized(recent) {
             recent.addLast(line.take(300))
-            while (recent.size > 25) recent.removeFirst()
+            while (recent.size > 40) recent.removeFirst()
         }
         val l = line.lowercase()
-        if (l.contains("error") || l.contains("warn") || l.contains("unavailable") || l.contains("panick")) sendDiag()
+        if (l.contains("error") || l.contains("warn") || l.contains("unavailable") || l.contains("panick") ||
+            l.startsWith("evt|end_of_track") || l.startsWith("evt|loading") || l.startsWith("evt|track_changed") ||
+            l.contains("skip") || l.contains("unable") || l.contains("fail")) sendDiag()
     }
 
     private fun sendDiag() {
         val now = System.currentTimeMillis()
-        if (now - lastDiag < 45_000) return
+        if (now - lastDiag < 20_000) return
         lastDiag = now
         Thread {
             try {
-                Thread.sleep(3000) // juntar as linhas seguintes ao erro
+                Thread.sleep(6000) // juntar as linhas seguintes ao erro
                 val text = synchronized(recent) { recent.joinToString("\n") }
                 val ctx = appCtx
                 val who = if (ctx != null) Prefs.spotifyName(ctx) else "relógio"
