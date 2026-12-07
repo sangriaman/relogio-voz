@@ -2,6 +2,7 @@ package pt.sangriaman.relogiovoz
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -48,6 +49,7 @@ class MainActivity : Activity() {
     private lateinit var bubble: TextView
     private lateinit var weather: TextView
     private lateinit var weatherSub: TextView
+    private var alarmIcon: TextView? = null
     private lateinit var music: TextView
     private lateinit var homeRow: LinearLayout
     private lateinit var overlayButton: Button
@@ -99,6 +101,7 @@ class MainActivity : Activity() {
             return
         }
         front = true
+        showNextAlarm()
         overlayButton.visibility = if (Settings.canDrawOverlays(this)) View.GONE else View.VISIBLE
         if (hasMic()) AssistantService.start(this)
     }
@@ -150,6 +153,39 @@ class MainActivity : Activity() {
         if (Bus.answer.value.isNotBlank() && Bus.mode.value != "listening") sb.append(Bus.answer.value)
         val text = sb.toString().trim()
         bubble.text = if (text.isBlank()) Bus.status.value else text
+    }
+
+    /**
+     * Pergunta do mosaico do tempo: de manhãzinha (até às 10h) o tempo de hoje;
+     * no resto do dia já interessa a previsão para amanhã.
+     */
+    private fun weatherQuestion(): String {
+        val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        return if (h in 4..9) "como está o tempo hoje" else "qual é a previsão para amanhã"
+    }
+
+    /** Abre a lista de alarmes da app de relógio do sistema. */
+    private fun openAlarms() {
+        val i = Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(i)
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(this, "Não há nenhuma app de alarmes instalada", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** No mosaico dos alarmes aparece a hora do próximo alarme (ou só o relógio se não houver). */
+    private fun showNextAlarm() {
+        val v = alarmIcon ?: return
+        val next = try {
+            (getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).nextAlarmClock
+        } catch (_: Exception) { null }
+        v.text = if (next == null) "⏰" else {
+            val c = java.util.Calendar.getInstance().apply { timeInMillis = next.triggerTime }
+            val hm = String.format(java.util.Locale.ROOT, "%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE))
+            val inDays = ((next.triggerTime - System.currentTimeMillis()) / 86_400_000L)
+            if (inDays >= 1) "⏰\n$hm ${java.text.SimpleDateFormat("EEE", java.util.Locale("pt", "PT")).format(c.time)}" else "⏰\n$hm"
+        }
     }
 
     private suspend fun weatherLoop() {
@@ -342,7 +378,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             maxLines = 2
         }
-        val weatherTile = tileBox(pal.tWeather) { ask("como está o tempo") }.apply {
+        val weatherTile = tileBox(pal.tWeather) { ask(weatherQuestion()) }.apply {
             addView(weather, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(weatherSub)
         }
@@ -367,6 +403,8 @@ class MainActivity : Activity() {
         val radioTile = iconTile(pal.tRadio, "📻", "Rádio") { radioDialog { ask("põe a rádio $it") } }
         val talkTile = iconTile(pal.tTalk, "🎤", "Falar", pal.talkText) { AssistantService.instance?.listenForCommand() }
         val appsTile = iconTile(pal.tApps, "▦", "Apps") { startActivity(Intent(this, AppsActivity::class.java)) }
+        val alarmTile = iconTile(pal.tAlarm, "⏰", "Alarmes") { openAlarms() }
+        alarmIcon = (alarmTile as LinearLayout).getChildAt(0) as TextView
 
         // Barra fina: controlos de música e definições
         val bar = LinearLayout(this).apply {
@@ -401,7 +439,7 @@ class MainActivity : Activity() {
         if (resources.configuration.navigation == android.content.res.Configuration.NAVIGATION_DPAD ||
             packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) clockTile.post { clockTile.requestFocus() }
         grid.addView(row(1.15f, weatherTile to 1.15f, musicTile to 1f))
-        grid.addView(row(0.9f, radioTile to 1f, talkTile to 1f, appsTile to 1f))
+        grid.addView(row(0.9f, radioTile to 1f, talkTile to 1f, alarmTile to 1f, appsTile to 1f))
         grid.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)).apply { topMargin = dp(4) })
 
         root.addView(left, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
