@@ -248,14 +248,21 @@ class AssistantService : Service() {
             override fun onDone(utteranceId: String?) {
                 main.post {
                     if (!afterSpeakPending) return@post
-                    speechFinished()
+                    if (utteranceId?.startsWith("file-") == true) {
+                        // a fala foi gravada num ficheiro: tocá-la com o tom de coelhinho
+                        val token = utteranceId.removePrefix("file-").toIntOrNull() ?: speakToken
+                        if (token == speakToken) playFile(File(cacheDir, "fala.wav"), token)
+                    } else {
+                        speechFinished()
+                    }
                 }
             }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
                 main.post {
                     if (!afterSpeakPending) return@post
-                    speechFinished()
+                    // se gravar para ficheiro falhar, falar diretamente com a voz normal
+                    if (utteranceId?.startsWith("file-") == true) speakPlain(pendingText) else speechFinished()
                 }
             }
         })
@@ -291,6 +298,12 @@ class AssistantService : Service() {
                 speechFinished()
                 return@launch
             }
+            if (Prefs.bunnyVoice(this@AssistantService)) {
+                // gerar a fala num ficheiro e tocá-la mais aguda: a voz de coelhinho
+                val f = File(cacheDir, "fala.wav")
+                val r = tts?.synthesizeToFile(text, null, f, "file-$token")
+                if (r == TextToSpeech.SUCCESS) return@launch
+            }
             speakPlain(text)
         }
     }
@@ -323,6 +336,12 @@ class AssistantService : Service() {
                     return@setOnPreparedListener
                 }
                 try {
+                    if (Prefs.bunnyVoice(this)) {
+                        val pitch = Prefs.bunnyPitch(this)
+                        ready.playbackParams = ready.playbackParams
+                            .setPitch(pitch)
+                            .setSpeed(if (pitch > 1.05f) 1.08f else 1f)
+                    }
                     ready.start()
                 } catch (e: Exception) {
                     Log.w(TAG, "Erro ao reproduzir áudio da fala", e)

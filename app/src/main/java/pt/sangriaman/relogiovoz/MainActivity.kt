@@ -400,8 +400,6 @@ class MainActivity : Activity() {
             setOnLongClickListener { musicDialog { ask("toca $it") }; true }
         }
 
-        val radioTile = iconTile(pal.tRadio, "📻", "Rádio") { radioDialog { ask("põe a rádio $it") } }
-        val talkTile = iconTile(pal.tTalk, "🎤", "Falar", pal.talkText) { AssistantService.instance?.listenForCommand() }
         val appsTile = iconTile(pal.tApps, "▦", "Apps") { startActivity(Intent(this, AppsActivity::class.java)) }
         val alarmTile = iconTile(pal.tAlarm, "⏰", "Alarmes") { openAlarms() }
         alarmIcon = (alarmTile as LinearLayout).getChildAt(0) as TextView
@@ -438,8 +436,12 @@ class MainActivity : Activity() {
         grid.addView(row(1.35f, clockTile to 1f))
         if (resources.configuration.navigation == android.content.res.Configuration.NAVIGATION_DPAD ||
             packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) clockTile.post { clockTile.requestFocus() }
-        grid.addView(row(1.15f, weatherTile to 1.15f, musicTile to 1f))
-        grid.addView(row(0.9f, radioTile to 1f, talkTile to 1f, alarmTile to 1f, appsTile to 1f))
+        // o tempo ocupa as duas filas de baixo à esquerda; à direita a música e,
+        // por baixo dela e com a mesma largura, os alarmes e as apps (rádio e falar saíram)
+        val rightCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        rightCol.addView(musicTile, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.15f))
+        rightCol.addView(row(0.9f, alarmTile to 1f, appsTile to 1f))
+        grid.addView(row(2.05f, weatherTile to 1.15f, rightCol to 1f))
         grid.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(40)).apply { topMargin = dp(4) })
 
         root.addView(left, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
