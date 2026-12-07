@@ -49,6 +49,7 @@ class MainActivity : Activity() {
     private lateinit var bubble: TextView
     private lateinit var weather: TextView
     private lateinit var weatherSub: TextView
+    private lateinit var weatherTemps: TextView
     private var alarmIcon: TextView? = null
     private lateinit var music: TextView
     private lateinit var homeRow: LinearLayout
@@ -202,10 +203,12 @@ class MainActivity : Activity() {
                     val min = d.getJSONArray("temperature_2m_min").getDouble(0).roundToInt()
                     val rain = d.getJSONArray("precipitation_probability_max").optInt(0, 0)
                     weather.text = "${WeatherSkill.icon(code)} $t°"
-                    weatherSub.text = "${f.name}\n↑$max° ↓$min° · 💧$rain%"
+                    weatherSub.text = f.name
+                    weatherTemps.text = "↑$max° ↓$min° 💧$rain%"
                 } else {
                     weather.text = "?"
                     weatherSub.text = "Cidade \"$city\" não encontrada"
+                    weatherTemps.text = ""
                 }
             } catch (e: Exception) {
                 if (weather.text == "…") weatherSub.text = "Sem dados do tempo"
@@ -347,7 +350,7 @@ class MainActivity : Activity() {
             typeface = if (pal.spartan) Typeface.create("sans-serif-condensed", Typeface.BOLD)
             else Typeface.create("sans-serif", Typeface.NORMAL)
             includeFontPadding = false
-            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            gravity = Gravity.CENTER
             maxLines = 1
             setAutoSizeTextTypeUniformWithConfiguration(30, 140, 2, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
@@ -357,6 +360,7 @@ class MainActivity : Activity() {
             textSize = 16f
             setTextColor(Color.WHITE)
             maxLines = 1
+            gravity = Gravity.CENTER
         }
         val clockTile = tileBox(pal.tClock) { ask("que horas são") }.apply {
             addView(clock, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -372,16 +376,26 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setAutoSizeTextTypeUniformWithConfiguration(24, 140, 2, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
+        // localidade e máx/mín/chuva: uma linha cada, a letra cresce até encher a largura
         weatherSub = TextView(this).apply {
             text = "Tempo"
             setTextColor(Color.WHITE)
-            maxLines = 2
-            gravity = Gravity.BOTTOM
-            setAutoSizeTextTypeUniformWithConfiguration(14, 34, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            maxLines = 1
+            includeFontPadding = false
+            gravity = Gravity.BOTTOM or Gravity.START
+            setAutoSizeTextTypeUniformWithConfiguration(14, 60, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
+        weatherTemps = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            includeFontPadding = false
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            setAutoSizeTextTypeUniformWithConfiguration(14, 72, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
         val weatherTile = tileBox(pal.tWeather) { ask(weatherQuestion()) }.apply {
-            addView(weather, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.3f))
-            addView(weatherSub, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(weather, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.4f))
+            addView(weatherSub, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 0.6f))
+            addView(weatherTemps, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 0.8f))
         }
 
         // Música (mostra o que está a tocar)
