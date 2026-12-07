@@ -370,17 +370,18 @@ class MainActivity : Activity() {
             includeFontPadding = false
             maxLines = 1
             gravity = Gravity.CENTER_VERTICAL
-            setAutoSizeTextTypeUniformWithConfiguration(18, 64, 2, android.util.TypedValue.COMPLEX_UNIT_SP)
+            setAutoSizeTextTypeUniformWithConfiguration(24, 140, 2, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
         weatherSub = TextView(this).apply {
             text = "Tempo"
-            textSize = 14f
             setTextColor(Color.WHITE)
             maxLines = 2
+            gravity = Gravity.BOTTOM
+            setAutoSizeTextTypeUniformWithConfiguration(14, 34, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
         val weatherTile = tileBox(pal.tWeather) { ask(weatherQuestion()) }.apply {
-            addView(weather, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-            addView(weatherSub)
+            addView(weather, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.3f))
+            addView(weatherSub, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         }
 
         // Música (mostra o que está a tocar)
