@@ -88,7 +88,7 @@ class SettingsActivity : Activity() {
         val city = field(box, "Cidade para a meteorologia", Prefs.city(this))
         val pitch = field(box, "Tom da voz (1.45 = coelhinho, 1 = normal, 0.85 = grave, 0 = sem efeito)", if (Prefs.bunnyVoice(this)) Prefs.bunnyPitch(this).toString() else "0")
         val haUrl = field(box, "Endereço do Home Assistant", Prefs.haUrl(this))
-        val spotifyName = field(box, "Nome da coluna no Spotify (Spotify Connect; precisa de Premium). Escreve \"não\" para desligar a coluna", if (Prefs.spotifyEnabled(this)) Prefs.spotifyName(this) else "não")
+        val spotifyName = field(box, "Nome do relógio no YouTube e no YouTube Music (em «Escolher dispositivo»). Escreve \"não\" para não aparecer", if (Prefs.spotifyEnabled(this)) Prefs.spotifyName(this) else "não")
         val presets = field(box, "Opções do mosaico Música, separadas por vírgulas (vazio = sugestões da app)", Prefs.get(this, "music_presets"))
         val musicApp = field(box, "App do mosaico Música (nome do pacote; vazio = InterTune ou YouTube Music, a primeira instalada)", Prefs.get(this, "music_app"))
         val buttons = field(box, "Botões da casa no ecrã inicial (nomes separados por vírgulas)", Prefs.homeButtons(this).joinToString(", "))
@@ -129,7 +129,7 @@ class SettingsActivity : Activity() {
                 Prefs.save(this@SettingsActivity, "spotify_on", if (spOff) "nao" else "sim")
                 if (spChanged) {
                     val ctx = applicationContext
-                    Thread { if (spOff) SpotifyConnect.stop() else SpotifyConnect.restart(ctx) }.start()
+                    Thread { if (spOff) YtCast.stop() else YtCast.restart(ctx) }.start()
                 }
                 Prefs.touchUi(this@SettingsActivity)
                 AssistantService.instance?.listenForWakeWord()
@@ -147,11 +147,34 @@ class SettingsActivity : Activity() {
         })
 
         box.addView(Button(this).apply {
-            text = "Enviar registo do Spotify (diagnóstico)"
+            text = "Enviar registo do YouTube (diagnóstico)"
             isAllCaps = false
             setOnClickListener {
-                SpotifyConnect.report("enviado à mão nas definições")
+                YtCast.report("enviado à mão nas definições")
                 text = "Registo enviado ✔"
+            }
+        })
+
+        box.addView(Button(this).apply {
+            text = "Código para «Associar com código da TV» (YouTube)"
+            isAllCaps = false
+            setOnClickListener { b ->
+                text = "A pedir código…"
+                val ctx = applicationContext
+                Thread {
+                    val code = YtCast.pairingCode(ctx)
+                    b.post {
+                        text = "Código para «Associar com código da TV» (YouTube)"
+                        android.app.AlertDialog.Builder(this@SettingsActivity)
+                            .setTitle("Ligar o YouTube a este relógio")
+                            .setMessage(
+                                if (code != null) "No YouTube do telemóvel: Definições → Ver na TV → Associar com código da TV, e escreve:\n\n$code"
+                                else "Ainda não consegui o código. Espera um minuto (o relógio tem de estar ligado à Internet) e tenta outra vez."
+                            )
+                            .setPositiveButton("OK", null)
+                            .show()
+                    }
+                }.start()
             }
         })
 

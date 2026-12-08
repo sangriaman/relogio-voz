@@ -124,8 +124,8 @@ class AssistantService : Service() {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF), Context.RECEIVER_NOT_EXPORTED)
         else registerReceiver(screenOff, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF))
         scope.launch { loadModel() }
-        // coluna Spotify Connect (o relógio aparece no Spotify do telemóvel)
-        SpotifyConnect.start(this)
+        // coluna YouTube / YouTube Music (o relógio aparece em "Escolher dispositivo" no telemóvel)
+        YtCast.start(this)
         // rotina da Sofia: "bom dia" nos dias úteis e "boa noite" à hora de deitar
         scope.launch {
             while (true) {
@@ -190,7 +190,7 @@ class AssistantService : Service() {
         try { player?.release() } catch (_: Exception) { }
         player = null
         Radio.release()
-        SpotifyConnect.stop()
+        YtCast.stop()
         wakeLock?.let { if (it.isHeld) it.release() }
         try { unregisterReceiver(screenOff) } catch (_: Exception) { }
         scope.cancel()
@@ -661,6 +661,7 @@ class AssistantService : Service() {
 
     private fun requestFocus() {
         Radio.duck(true)
+        YtCast.duck(true)
         val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -675,6 +676,7 @@ class AssistantService : Service() {
 
     private fun releaseFocus() {
         Radio.duck(false)
+        YtCast.duck(false)
         focus?.let { audio.abandonAudioFocusRequest(it) }
         focus = null
     }

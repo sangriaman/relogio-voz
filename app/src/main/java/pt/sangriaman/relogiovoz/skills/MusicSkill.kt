@@ -175,6 +175,7 @@ object Radio {
             ytIndex = -1
             ytConsecutiveErrors = 0
 
+            pt.sangriaman.relogiovoz.YtCast.localTakeover()
             mode = PlayMode.RADIO
             radioUrls = clean
             radioIndex = 0
@@ -209,6 +210,7 @@ object Radio {
             }
             ytIndex = 0
             ytConsecutiveErrors = 0
+            pt.sangriaman.relogiovoz.YtCast.localTakeover()
             mode = PlayMode.YOUTUBE
             stationName = first.title
             active = true
@@ -738,6 +740,8 @@ class MusicSkill : Skill {
 }
 
 fun sendMediaKey(ctx: Context, code: Int) {
+    // música mandada do telemóvel (YouTube / YouTube Music)
+    if (pt.sangriaman.relogiovoz.YtCast.mediaKey(code)) return
     when (code) {
         KeyEvent.KEYCODE_MEDIA_NEXT -> if (Radio.next(ctx)) return
         KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (Radio.previous(ctx)) return

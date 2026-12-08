@@ -40,37 +40,6 @@ jobs:
           PYTHONIOENCODING=utf-8 python voz/gerar.py voz/modelo/tugao.onnx app/src/main/assets/voz
           du -sh app/src/main/assets/voz
 
-      - name: Cache do librespot (Spotify Connect)
-        id: librespot-cache
-        uses: actions/cache@v4
-        with:
-          path: librespot-bin
-          key: librespot-v0.8.0-android-api33-v1
-
-      - name: Compilar o librespot para Android (32 e 64 bits)
-        if: steps.librespot-cache.outputs.cache-hit != 'true'
-        run: |
-          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
-          rustup target add armv7-linux-androideabi aarch64-linux-android
-          cargo install cargo-ndk --locked
-          git clone -q --depth 1 --branch v0.8.0 https://github.com/librespot-org/librespot "$RUNNER_TEMP/librespot"
-          cd "$RUNNER_TEMP/librespot"
-          # sem ALSA/rodio (o áudio sai pela saída-padrão), TLS em Rust, descoberta mDNS em Rust
-          cargo ndk -t armeabi-v7a -t arm64-v8a --platform 33 build --release \
-            --no-default-features --features "rustls-tls-webpki-roots,with-libmdns"
-          STRIP="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
-          mkdir -p "$GITHUB_WORKSPACE/librespot-bin/armeabi-v7a" "$GITHUB_WORKSPACE/librespot-bin/arm64-v8a"
-          cp target/armv7-linux-androideabi/release/librespot "$GITHUB_WORKSPACE/librespot-bin/armeabi-v7a/liblibrespot.so"
-          cp target/aarch64-linux-android/release/librespot "$GITHUB_WORKSPACE/librespot-bin/arm64-v8a/liblibrespot.so"
-          "$STRIP" "$GITHUB_WORKSPACE"/librespot-bin/*/liblibrespot.so
-          ls -la "$GITHUB_WORKSPACE"/librespot-bin/*
-
-      - name: Incluir o librespot no APK
-        run: |
-          mkdir -p app/src/main/jniLibs
-          cp -r librespot-bin/* app/src/main/jniLibs/
-          file app/src/main/jniLibs/*/liblibrespot.so || true
-
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
