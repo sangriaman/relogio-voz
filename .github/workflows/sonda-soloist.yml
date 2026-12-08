@@ -5,11 +5,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          sudo apt-get -qq update >/dev/null && sudo apt-get -qq install -y qemu-user libc6-arm64-cross libgcc-s1-arm64-cross libatomic1-arm64-cross >/dev/null
-          mkdir a && curl -sL https://soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz | tar xz -C a
-          R=/usr/aarch64-linux-gnu
-          run(){ qemu-aarch64 -L $R a/soloist "$@" 2>&1 | head -150; }
-          run --version; echo ======; run --help; echo ======
-          run --list-audio-devices 2>&1 | head; echo =====
-          head -80 a/CHANGELOG.md
-          strings a/soloist | grep -iE '^ *-[-a-z]|alsa|driver|stdout|pipe|fifo|file' | sort -u | head -80
+          cat > t.py <<'PY'
+          import requests, re, json, uuid
+          B="https://www.youtube.com/api/lounge"
+          s=requests.Session()
+          sid=s.get(B+"/pairing/generate_screen_id").text.strip(); print("screen", sid[:8], len(sid))
+          tok=s.post(B+"/pairing/get_lounge_token_batch", data={"screen_ids":sid}).json()["screens"][0]; print("token ok", list(tok.keys()))
+          dev=str(uuid.uuid4())
+          common=dict(device="LOUNGE_SCREEN", id=dev, obfuscatedGaiaId="", name="Teste Tricky", app="ytcr", theme="m", capabilities="dsp,mic,dpa,ntb", cst="m", mdxVersion=2, loungeIdToken=tok["loungeToken"], VER=8, v=2, zx="abcdefabcdef", t=1)
+          di=json.dumps(dict(brand="Generic",model="SmartTV",year=0,os="Windows",osVersion="10.0",chipset="",clientName="TVHTML5",dialAdditionalDataSupportLevel="unsupported",mdxDialServerType="MDX_DIAL_SERVER_TYPE_UNKNOWN"))
+          r=s.post(B+"/bc/bind", params=dict(common, deviceInfo=di, RID=45000, CVER=1), data={"count":"0"}); print("init", r.status_code); print(r.text[:600])
+          msgs=re.findall(r'\[(\d+),\["(.+?)"(?:,(.*?))?\]\]', r.text.replace("\n",""))
+          print([m[1] for m in msgs])
+          SID=[json.loads("["+m[2]+"]")[0] for m in msgs if m[1]=="c"][0]; G=[json.loads("["+m[2]+"]")[0] for m in msgs if m[1]=="S"][0]
+          r=s.post(B+"/pairing/get_pairing_code?ctx=pair", data=dict(access_type="permanent",app="ytcr",lounge_token=tok["loungeToken"],screen_id=sid,screen_name="Teste",device_id=dev)); print("pairing code", r.status_code, len(r.text.strip()))
+          r=s.post(B+"/bc/bind", params=dict(common, deviceInfo=di, SID=SID, RID=45001, AID=3, gsessionid=G), data={"count":"1","ofs":"0","req0__sc":"onStateChange","req0_state":"-1"}); print("send", r.status_code)
+          r=s.get(B+"/bc/bind", params=dict(common, RID="rpc", SID=SID, CI=0, AID=3, gsessionid=G, TYPE="xmlhttp"), stream=True, timeout=40)
+          print("rpc", r.status_code)
+          import itertools
+          for line in itertools.islice(r.iter_lines(), 6): print("rpc>", line[:200])
+          PY
+          pip -q install requests && timeout 120 python3 t.py || true
