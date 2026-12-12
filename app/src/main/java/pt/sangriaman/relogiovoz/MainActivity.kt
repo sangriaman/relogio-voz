@@ -63,6 +63,29 @@ class MainActivity : Activity() {
     private val card get() = pal.bubble
     private var builtStamp = 0L
 
+    /** Relógio do Pedro (tema Spartan, fora das TVs): ecrã de cartões ao estilo HTC. */
+    private var flip = false
+    private val gestures by lazy {
+        android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+                val start = e1 ?: return false
+                val dx = e2.x - start.x
+                val dy = e2.y - start.y
+                // deslizar para a esquerda (ou para a direita) abre os alarmes do sistema
+                if (kotlin.math.abs(dx) > dp(80) && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f && kotlin.math.abs(vx) > 400) {
+                    openAlarms()
+                    return true
+                }
+                return false
+            }
+        })
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (flip && ::night.isInitialized && night.visibility != View.VISIBLE) gestures.onTouchEvent(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pal = Theme.palette(this)
@@ -71,8 +94,9 @@ class MainActivity : Activity() {
         // voltar a acender por cima do ecrã de bloqueio quando o botão do meio apaga o ecrã
         setShowWhenLocked(true)
         setTurnScreenOn(true)
+        flip = pal.spartan && !packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
         setContentView(android.widget.FrameLayout(this).apply {
-            addView(buildUi())
+            addView(if (flip) buildFlipUi() else buildUi())
             addView(buildNight())
         })
         scope.launch {
@@ -181,6 +205,15 @@ class MainActivity : Activity() {
         val next = try {
             (getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).nextAlarmClock
         } catch (_: Exception) { null }
+        if (flip) {
+            v.text = if (next == null) "" else {
+                val c = java.util.Calendar.getInstance().apply { timeInMillis = next.triggerTime }
+                val hm = String.format(java.util.Locale.ROOT, "%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE))
+                val inDays = ((next.triggerTime - System.currentTimeMillis()) / 86_400_000L)
+                if (inDays >= 1) "  ·  ⏰ $hm ${java.text.SimpleDateFormat("EEE", java.util.Locale("pt", "PT")).format(c.time)}" else "  ·  ⏰ $hm"
+            }
+            return
+        }
         v.text = if (next == null) "⏰" else {
             val c = java.util.Calendar.getInstance().apply { timeInMillis = next.triggerTime }
             val hm = String.format(java.util.Locale.ROOT, "%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE))
@@ -461,6 +494,146 @@ class MainActivity : Activity() {
 
         root.addView(left, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         root.addView(grid, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.3f))
+        return root
+    }
+
+    // ------------------------------------------------------------------ ecrã de cartões (Pedro)
+
+    /**
+     * Ecrã do relógio do Pedro: horas e minutos em dois cartões grandes (estilo HTC),
+     * por cima uma faixa fina com localidade, data e próximo alarme, o tempo e as definições.
+     * Deslizar para o lado abre os alarmes da app Relógio do sistema.
+     */
+    private fun buildFlipUi(): View {
+        val bg = Color.rgb(0x0F, 0x11, 0x13)
+        val cardColor = Color.rgb(0x24, 0x28, 0x2D)
+        val dim = Color.rgb(0xBD, 0xC1, 0xC6)
+        val condensed = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bg)
+            setPadding(dp(14), dp(10), dp(14), dp(8))
+        }
+
+        // vistas que o resto da app atualiza mas que este ecrã não mostra
+        plush = object : Mood { override var mode: String = "idle" }
+        bubble = TextView(this)
+        music = TextView(this)
+        weatherTemps = TextView(this)
+        homeRow = LinearLayout(this)
+
+        // --- faixa de cima
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        weatherSub = TextView(this).apply {
+            text = Prefs.city(this@MainActivity)
+            textSize = 20f
+            typeface = condensed
+            setTextColor(Color.WHITE)
+            maxLines = 1
+            includeFontPadding = false
+        }
+        val dateLine = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        dateLine.addView(TextClock(this).apply {
+            format24Hour = "EEEE, d 'de' MMMM"
+            format12Hour = "EEEE, d 'de' MMMM"
+            textSize = 15f
+            setTextColor(dim)
+            maxLines = 1
+        })
+        val alarmLine = TextView(this).apply {
+            textSize = 15f
+            setTextColor(dim)
+            maxLines = 1
+        }
+        alarmIcon = alarmLine
+        dateLine.addView(alarmLine)
+        info.addView(weatherSub)
+        info.addView(dateLine)
+        top.addView(info, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+        weather = TextView(this).apply {
+            text = "…"
+            textSize = 28f
+            typeface = condensed
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            maxLines = 1
+            setPadding(dp(10), 0, dp(10), 0)
+            minHeight = dp(48)
+            isClickable = true
+            setOnClickListener { ask(weatherQuestion()) }
+        }
+        top.addView(weather, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(52)))
+        top.addView(TextView(this).apply {
+            text = "⚙"
+            textSize = 24f
+            setTextColor(Color.rgb(0x9A, 0xA0, 0xA6))
+            gravity = Gravity.CENTER
+            contentDescription = "Definições"
+            isClickable = true
+            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
+        }, LinearLayout.LayoutParams(dp(52), dp(52)))
+        root.addView(top, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+        // --- os dois cartões
+        val cards = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun card(fmt: String, gap: Int): View {
+            val box = android.widget.FrameLayout(this).apply {
+                background = rounded(cardColor, dp(14).toFloat())
+                isClickable = true
+                setOnClickListener { ask("que horas são") }
+            }
+            box.addView(TextClock(this).apply {
+                format24Hour = fmt
+                format12Hour = fmt
+                typeface = condensed
+                setTextColor(Color.WHITE)
+                includeFontPadding = false
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setAutoSizeTextTypeUniformWithConfiguration(60, 400, 2, android.util.TypedValue.COMPLEX_UNIT_SP)
+            }, android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT
+            ).apply { setMargins(dp(6), dp(2), dp(6), dp(2)) })
+            // a risca a meio do cartão
+            box.addView(View(this).apply { setBackgroundColor(bg) }, android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT, dp(3), Gravity.CENTER_VERTICAL
+            ))
+            box.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { leftMargin = gap }
+            return box
+        }
+        cards.addView(card("HH", 0))
+        cards.addView(card("mm", dp(10)))
+        root.addView(cards, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8); bottomMargin = dp(6) })
+
+        // --- linha de baixo: permissão (se faltar) e a dica do deslizar
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        overlayButton = Button(this).apply {
+            text = "Permitir abrir apps"
+            isAllCaps = false
+            textSize = 13f
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            }
+        }
+        bottom.addView(overlayButton)
+        bottom.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        bottom.addView(TextView(this).apply {
+            text = "desliza para os alarmes ›"
+            textSize = 14f
+            setTextColor(Color.rgb(0x9A, 0xA0, 0xA6))
+            setPadding(dp(8), dp(4), 0, dp(4))
+            isClickable = true
+            setOnClickListener { openAlarms() }
+        })
+        root.addView(bottom, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         return root
     }
 
