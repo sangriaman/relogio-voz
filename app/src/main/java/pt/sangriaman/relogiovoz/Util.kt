@@ -46,9 +46,14 @@ object Prefs {
         .split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
     fun bunnyVoice(c: Context) = p(c).getString("bunny", "sim") != "nao"
-    /** tom da voz: 1.45 = coelhinho (Tricky), 0.85 = grave (Spartan) */
-    fun defaultPitch(c: Context) = if (theme(c) == Theme.SPARTAN) 0.85f else 1.45f
-    fun bunnyPitch(c: Context) = p(c).getString("bunny_pitch", "")!!.toFloatOrNull()?.coerceIn(0.8f, 2.2f) ?: defaultPitch(c)
+    /** tom da voz: 1.45 = coelhinho (Tricky), 1 = voz natural (Spartan) */
+    fun defaultPitch(c: Context) = if (theme(c) == Theme.SPARTAN) 1f else 1.45f
+    fun bunnyPitch(c: Context): Float {
+        val saved = p(c).getString("bunny_pitch", "")!!.toFloatOrNull()
+        // o antigo tom grave do Spartan (0.85) soava estranho: passa a voz natural
+        if (saved == null || (saved == 0.85f && theme(c) == Theme.SPARTAN)) return defaultPitch(c)
+        return saved.coerceIn(0.8f, 2.2f)
+    }
 
     /** aspeto: Theme.TRICKY (coelhinho) ou Theme.SPARTAN (soldado) */
     fun theme(c: Context) = p(c).getString("theme", Theme.TRICKY)!!

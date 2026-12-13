@@ -55,6 +55,10 @@ class MainActivity : Activity() {
     private lateinit var homeRow: LinearLayout
     private lateinit var overlayButton: Button
     private lateinit var night: View
+    private lateinit var nightClock: View
+    private lateinit var nightLabel: View
+    /** o ecrã está apagado (depois das 23h)? */
+    private var screenOff = false
     private var peekUntil = 0L
 
     // cores do tema (Tricky: turquesa; Spartan: preto e verde)
@@ -301,7 +305,7 @@ class MainActivity : Activity() {
                 scope.launch { delay(61_000L); applyNight() }
             }
         }
-        box.addView(TextClock(this).apply {
+        nightClock = TextClock(this).apply {
             format24Hour = "HH:mm"
             format12Hour = "HH:mm"
             setTextColor(pal.nightClock)
@@ -310,27 +314,74 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             maxLines = 1
             setAutoSizeTextTypeUniformWithConfiguration(40, 220, 2, android.util.TypedValue.COMPLEX_UNIT_SP)
-        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        box.addView(TextView(this).apply {
+        }
+        box.addView(nightClock, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        nightLabel = TextView(this).apply {
             text = "Dorme bem 🌙"
             textSize = 16f
             setTextColor(pal.nightText)
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(10))
-        })
+        }
+        box.addView(nightLabel)
         night = box
         return box
     }
 
+    /**
+     * Ecrã apagado: a partir da hora em ⚙ (por omissão 23:00) até de manhã fica tudo preto
+     * e o relógio deixa de manter o ecrã ligado (apaga-se ao fim do tempo de suspensão do Android).
+     * "não" desliga esta função. Nas TVs não se aplica.
+     */
+    private fun isScreenOffTime(): Boolean {
+        if (packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) return false
+        val raw = Prefs.get(this, "screen_off").trim().ifBlank { "23:00" }
+        if (Txt.norm(raw).startsWith("n")) return false
+        val off = try {
+            val (h, m) = raw.split(":").map { it.trim().toInt() }
+            java.time.LocalTime.of(h, m)
+        } catch (_: Exception) { return false }
+        val now = java.time.LocalDateTime.now()
+        val t = now.toLocalTime()
+        val morning = Routine.morning(this, now.toLocalDate())
+        return if (off > morning) t >= off || t < morning else t >= off && t < morning
+    }
+
     private fun applyNight() {
-        val on = Routine.isNight(this) && System.currentTimeMillis() > peekUntil
+        val peeking = System.currentTimeMillis() <= peekUntil
+        val off = isScreenOffTime() && !peeking
+        val on = (Routine.isNight(this) || off) && !peeking
         night.visibility = if (on) View.VISIBLE else View.GONE
+        nightClock.visibility = if (off) View.INVISIBLE else View.VISIBLE
+        nightLabel.visibility = if (off) View.INVISIBLE else View.VISIBLE
+        if (off != screenOff) {
+            screenOff = off
+            if (off) {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            } else {
+                window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                wakeScreen()
+            }
+        }
         val lp = window.attributes
-        val want = if (on) 0.02f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        val want = if (off) 0f else if (on) 0.02f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         if (lp.screenBrightness != want) {
             lp.screenBrightness = want
             window.attributes = lp
         }
+    }
+
+    /** De manhã, voltar a acender o ecrã que se apagou à noite. */
+    @Suppress("DEPRECATION")
+    private fun wakeScreen() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            if (pm.isInteractive) return
+            pm.newWakeLock(
+                android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                "relogiovoz:manha"
+            ).acquire(5_000L)
+        } catch (_: Exception) { }
     }
 
     // ------------------------------------------------------------------ layout

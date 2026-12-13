@@ -85,8 +85,9 @@ class SettingsActivity : Activity() {
         val gender = field(box, "A criança é menino ou menina? (escreve \"menino\" ou \"menina\")", if (Prefs.childGender(this) == "f") "menina" else "menino")
         val bed = field(box, "Hora de deitar (modo noite e boa noite), ex.: 21:30", Prefs.bedTime(this))
         val wakeup = field(box, "Hora de acordar nos dias úteis (sem despertador ao fim de semana e feriados), ex.: 07:30", Prefs.wakeTime(this))
+        val screenOff = field(box, "Apagar o ecrã a partir das (até de manhã), ex.: 23:00; \"não\" para nunca", Prefs.get(this, "screen_off").ifBlank { "23:00" })
         val city = field(box, "Cidade para a meteorologia", Prefs.city(this))
-        val pitch = field(box, "Tom da voz (1.45 = coelhinho, 1 = normal, 0.85 = grave, 0 = sem efeito)", if (Prefs.bunnyVoice(this)) Prefs.bunnyPitch(this).toString() else "0")
+        val pitch = field(box, "Tom da voz (1.45 = coelhinho, 1 = normal, 0.9 = grave, 0 = sem efeito)", if (Prefs.bunnyVoice(this)) Prefs.bunnyPitch(this).toString() else "0")
         val haUrl = field(box, "Endereço do Home Assistant", Prefs.haUrl(this))
         val spotifyName = field(box, "Nome do relógio no YouTube e no YouTube Music (em «Escolher dispositivo»). Escreve \"não\" para não aparecer", if (Prefs.spotifyEnabled(this)) Prefs.spotifyName(this) else "não")
         val presets = field(box, "Opções do mosaico Música, separadas por vírgulas (vazio = sugestões da app)", Prefs.get(this, "music_presets"))
@@ -105,7 +106,7 @@ class SettingsActivity : Activity() {
                 Prefs.save(this@SettingsActivity, "city", city.text.toString().trim())
                 var pv = pitch.text.toString().replace(',', '.').trim().toFloatOrNull() ?: Prefs.defaultPitch(this@SettingsActivity)
                 // ao mudar de aspeto com o tom de origem, passa para o tom do novo aspeto
-                if (themeChanged && pv == oldDefault) pv = if (newTheme == Theme.SPARTAN) 0.85f else 1.45f
+                if (themeChanged && pv == oldDefault) pv = if (newTheme == Theme.SPARTAN) 1f else 1.45f
                 Prefs.save(this@SettingsActivity, "bunny", if (pv <= 0f) "nao" else "sim")
                 if (pv > 0f) Prefs.save(this@SettingsActivity, "bunny_pitch", pv.toString())
                 val oldSpotify = Prefs.spotifyName(this@SettingsActivity)
@@ -114,6 +115,7 @@ class SettingsActivity : Activity() {
                 Prefs.save(this@SettingsActivity, "child_gender", if (g.startsWith("menina") || g.startsWith("f")) "f" else if (g.isBlank()) "" else "m")
                 Prefs.save(this@SettingsActivity, "bed", bed.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "wakeup", wakeup.text.toString().trim())
+                Prefs.save(this@SettingsActivity, "screen_off", screenOff.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "ha_url", haUrl.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "ha_token", haToken.text.toString().trim())
                 Prefs.save(this@SettingsActivity, "home_buttons", buttons.text.toString().trim())
